@@ -1,0 +1,12 @@
+{
+  "name": "jarvis",
+  "private": true,
+  "description": "假維斯前端 npm workspace（protocol 型別、web-shared、face-app、body-app）",
+  "workspaces": ["protocol", "web-shared", "face-app", "body-app"],
+  "scripts": {
+    "dev:face": "npm run dev -w face-app",
+    "dev:body": "npm run dev -w body-app",
+    "build": "npm run build -w face-app && npm run build -w body-app",
+    "typecheck": "npm run typecheck --workspaces --if-present"
+  }
+}

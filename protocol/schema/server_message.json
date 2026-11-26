@@ -1,0 +1,206 @@
+{
+  "$defs": {
+    "Emotion": {
+      "description": "臉部表情。",
+      "enum": [
+        "neutral",
+        "happy",
+        "sad",
+        "surprised",
+        "angry",
+        "sleepy",
+        "thinking",
+        "confused"
+      ],
+      "title": "Emotion",
+      "type": "string"
+    },
+    "ErrorMessage": {
+      "additionalProperties": false,
+      "properties": {
+        "type": {
+          "const": "error",
+          "default": "error",
+          "title": "Type",
+          "type": "string"
+        },
+        "code": {
+          "title": "Code",
+          "type": "string"
+        },
+        "message": {
+          "title": "Message",
+          "type": "string"
+        }
+      },
+      "required": [
+        "type",
+        "code",
+        "message"
+      ],
+      "title": "ErrorMessage",
+      "type": "object"
+    },
+    "PongMessage": {
+      "additionalProperties": false,
+      "properties": {
+        "type": {
+          "const": "pong",
+          "default": "pong",
+          "title": "Type",
+          "type": "string"
+        },
+        "nonce": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Nonce"
+        }
+      },
+      "required": [
+        "type",
+        "nonce"
+      ],
+      "title": "PongMessage",
+      "type": "object"
+    },
+    "RobotSnapshot": {
+      "additionalProperties": false,
+      "description": "機器人當前完整狀態。前端只要拿到最新快照就能正確渲染。",
+      "properties": {
+        "revision": {
+          "default": 0,
+          "description": "每次狀態變更遞增，用於前端判斷新舊",
+          "minimum": 0,
+          "title": "Revision",
+          "type": "integer"
+        },
+        "state": {
+          "$ref": "#/$defs/RobotState",
+          "default": "idle"
+        },
+        "emotion": {
+          "$ref": "#/$defs/Emotion",
+          "default": "neutral"
+        },
+        "caption": {
+          "default": "",
+          "description": "目前顯示/說出的文字（字幕）",
+          "title": "Caption",
+          "type": "string"
+        },
+        "updated_at": {
+          "format": "date-time",
+          "title": "Updated At",
+          "type": "string"
+        }
+      },
+      "required": [
+        "revision",
+        "state",
+        "emotion",
+        "caption",
+        "updated_at"
+      ],
+      "title": "RobotSnapshot",
+      "type": "object"
+    },
+    "RobotState": {
+      "description": "機器人的全域狀態，由 core 維護並廣播。",
+      "enum": [
+        "idle",
+        "listening",
+        "thinking",
+        "speaking",
+        "sleeping",
+        "error"
+      ],
+      "title": "RobotState",
+      "type": "string"
+    },
+    "StateMessage": {
+      "additionalProperties": false,
+      "description": "狀態變更廣播。",
+      "properties": {
+        "type": {
+          "const": "state",
+          "default": "state",
+          "title": "Type",
+          "type": "string"
+        },
+        "snapshot": {
+          "$ref": "#/$defs/RobotSnapshot"
+        }
+      },
+      "required": [
+        "type",
+        "snapshot"
+      ],
+      "title": "StateMessage",
+      "type": "object"
+    },
+    "WelcomeMessage": {
+      "additionalProperties": false,
+      "description": "回應 hello，附上目前狀態快照。",
+      "properties": {
+        "type": {
+          "const": "welcome",
+          "default": "welcome",
+          "title": "Type",
+          "type": "string"
+        },
+        "client_id": {
+          "title": "Client Id",
+          "type": "string"
+        },
+        "protocol_version": {
+          "default": 1,
+          "title": "Protocol Version",
+          "type": "integer"
+        },
+        "snapshot": {
+          "$ref": "#/$defs/RobotSnapshot"
+        }
+      },
+      "required": [
+        "type",
+        "client_id",
+        "protocol_version",
+        "snapshot"
+      ],
+      "title": "WelcomeMessage",
+      "type": "object"
+    }
+  },
+  "discriminator": {
+    "mapping": {
+      "error": "#/$defs/ErrorMessage",
+      "pong": "#/$defs/PongMessage",
+      "state": "#/$defs/StateMessage",
+      "welcome": "#/$defs/WelcomeMessage"
+    },
+    "propertyName": "type"
+  },
+  "oneOf": [
+    {
+      "$ref": "#/$defs/WelcomeMessage"
+    },
+    {
+      "$ref": "#/$defs/StateMessage"
+    },
+    {
+      "$ref": "#/$defs/PongMessage"
+    },
+    {
+      "$ref": "#/$defs/ErrorMessage"
+    }
+  ],
+  "title": "ServerMessage",
+  "x-protocol-version": 1
+}

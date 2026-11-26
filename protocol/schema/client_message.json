@@ -1,0 +1,194 @@
+{
+  "$defs": {
+    "ClientRole": {
+      "description": "連線到 core 的客戶端角色。",
+      "enum": [
+        "face",
+        "body",
+        "debug"
+      ],
+      "title": "ClientRole",
+      "type": "string"
+    },
+    "HelloMessage": {
+      "additionalProperties": false,
+      "description": "連線後第一個訊息，宣告身分。",
+      "properties": {
+        "type": {
+          "const": "hello",
+          "default": "hello",
+          "title": "Type",
+          "type": "string"
+        },
+        "role": {
+          "$ref": "#/$defs/ClientRole"
+        },
+        "protocol_version": {
+          "default": 1,
+          "title": "Protocol Version",
+          "type": "integer"
+        },
+        "device_name": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Device Name"
+        }
+      },
+      "required": [
+        "type",
+        "role",
+        "protocol_version",
+        "device_name"
+      ],
+      "title": "HelloMessage",
+      "type": "object"
+    },
+    "PingMessage": {
+      "additionalProperties": false,
+      "properties": {
+        "type": {
+          "const": "ping",
+          "default": "ping",
+          "title": "Type",
+          "type": "string"
+        },
+        "nonce": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Nonce"
+        }
+      },
+      "required": [
+        "type",
+        "nonce"
+      ],
+      "title": "PingMessage",
+      "type": "object"
+    },
+    "TextInputMessage": {
+      "additionalProperties": false,
+      "description": "文字輸入（例如平板上打字，或前端已完成的語音辨識結果）。",
+      "properties": {
+        "type": {
+          "const": "text_input",
+          "default": "text_input",
+          "title": "Type",
+          "type": "string"
+        },
+        "text": {
+          "maxLength": 4000,
+          "minLength": 1,
+          "title": "Text",
+          "type": "string"
+        }
+      },
+      "required": [
+        "type",
+        "text"
+      ],
+      "title": "TextInputMessage",
+      "type": "object"
+    },
+    "TouchGesture": {
+      "enum": [
+        "tap",
+        "double_tap",
+        "long_press",
+        "swipe_left",
+        "swipe_right",
+        "swipe_up",
+        "swipe_down"
+      ],
+      "title": "TouchGesture",
+      "type": "string"
+    },
+    "TouchMessage": {
+      "additionalProperties": false,
+      "description": "觸控事件。座標為 0~1 的相對位置。",
+      "properties": {
+        "type": {
+          "const": "touch",
+          "default": "touch",
+          "title": "Type",
+          "type": "string"
+        },
+        "gesture": {
+          "$ref": "#/$defs/TouchGesture"
+        },
+        "x": {
+          "maximum": 1,
+          "minimum": 0,
+          "title": "X",
+          "type": "number"
+        },
+        "y": {
+          "maximum": 1,
+          "minimum": 0,
+          "title": "Y",
+          "type": "number"
+        },
+        "target": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "被觸控的 UI 元件 id（若有）",
+          "title": "Target"
+        }
+      },
+      "required": [
+        "type",
+        "gesture",
+        "x",
+        "y",
+        "target"
+      ],
+      "title": "TouchMessage",
+      "type": "object"
+    }
+  },
+  "discriminator": {
+    "mapping": {
+      "hello": "#/$defs/HelloMessage",
+      "ping": "#/$defs/PingMessage",
+      "text_input": "#/$defs/TextInputMessage",
+      "touch": "#/$defs/TouchMessage"
+    },
+    "propertyName": "type"
+  },
+  "oneOf": [
+    {
+      "$ref": "#/$defs/HelloMessage"
+    },
+    {
+      "$ref": "#/$defs/TouchMessage"
+    },
+    {
+      "$ref": "#/$defs/TextInputMessage"
+    },
+    {
+      "$ref": "#/$defs/PingMessage"
+    }
+  ],
+  "title": "ClientMessage",
+  "x-protocol-version": 1
+}

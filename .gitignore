@@ -1,0 +1,9 @@
+node_modules/
+dist/
+dev-dist/
+.venv/
+__pycache__/
+*.egg-info/
+.pytest_cache/
+.env
+certs/
