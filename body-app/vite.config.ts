@@ -18,8 +18,8 @@ export default defineConfig({
         description: "平板身體面板",
         display: "fullscreen",
         orientation: "landscape",
-        background_color: "#000000",
-        theme_color: "#000000",
+        background_color: "#eef4fc",
+        theme_color: "#eef4fc",
         icons: [{ src: "icon.svg", sizes: "any", type: "image/svg+xml", purpose: "any" }],
       },
       workbox: {

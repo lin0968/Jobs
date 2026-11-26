@@ -1,0 +1,6 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    { "name": "body-app", "runtimeExecutable": "npm", "runtimeArgs": ["run", "dev", "-w", "body-app", "--", "--port", "5184", "--strictPort"], "port": 5184 }
+  ]
+}

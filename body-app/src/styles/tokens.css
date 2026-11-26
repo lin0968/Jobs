@@ -1,0 +1,51 @@
+/* 設計 Token（docs/ui/body-ui-spec.md §5，自選稿萃取的近似值） */
+:root {
+  color-scheme: light;
+
+  --bg-top: #eef4fc;
+  --bg-bottom: #d6e6f8;
+  --bg-glow-warm: #fbe6d6;
+  --bg-glow-cool: #c9defa;
+
+  --text-strong: #1e2a3c;
+  --text-body: #2f3f55;
+  --text-muted: #4f6077; /* 已較選稿加深，以符合 4.5:1 */
+  --brand: #405673;
+
+  --accent: #3b82e6;
+  --accent-strong: #2f6fcf;
+  --accent-soft: #cfe2fb;
+  --success: #3aa85c;
+  --success-soft: #dff3e5;
+  --warning: #f2b32a;
+  --danger: #e5484d;
+  --muted-icon: #7c8797;
+
+  --orb-1: #8fc6ff;
+  --orb-2: #c7a8ff;
+  --orb-3: #7de0f0;
+
+  --glass-bg: rgb(255 255 255 / 0.62);
+  --glass-border: rgb(255 255 255 / 0.9);
+  --glass-blur: 18px;
+  --glass-shadow: 0 1.2vh 3vh rgb(40 80 140 / 0.14), inset 0 0.3vh 0.6vh rgb(255 255 255 / 0.9);
+  --glass-fallback: rgb(245 249 255 / 0.94);
+
+  --radius-card: 5vh;
+  --radius-pill: 999px;
+
+  --font: "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", "Heiti TC", system-ui, sans-serif;
+  --fs-clock: clamp(72px, min(30vh, 21vw), 300px);
+  --fs-hero: clamp(64px, min(26vh, 18vw), 260px);
+  --fs-headline: clamp(32px, min(11.5vh, 8vw), 110px);
+  --fs-caption: clamp(24px, min(8vh, 5.4vw), 76px);
+  --fs-title: clamp(20px, min(6.5vh, 4.5vw), 60px);
+  --fs-label: clamp(14px, min(3.6vh, 2.5vw), 34px);
+  --fs-status: clamp(14px, 5vh, 44px);
+
+  /* 字級取 min(vh, vw)：以選稿 10:7 為基準，較窄的 4:3 螢幕自動縮小 */
+  --pad-x: 4vw;
+  --statusbar-h: 14vh;
+
+  --ease: cubic-bezier(0.2, 0.7, 0.2, 1);
+}
