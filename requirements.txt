@@ -1,0 +1,5 @@
+PySide6
+sherpa-onnx
+numpy
+pypinyin
+anthropic

@@ -1,0 +1,5 @@
+* text=auto
+# 雲端版在 Linux 上執行的腳本：一律用 LF，Windows 上取出也不能變成 CRLF
+*.sh text eol=lf
+*.png binary
+*.pem text eol=lf

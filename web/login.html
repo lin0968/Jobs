@@ -1,0 +1,160 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#e2ebf8">
+<title>登入・小賈維斯</title>
+<style>
+  :root {
+    --ink: #26344a; --ink-2: #4a5b72; --ink-3: #6d7c91; --blue: #3f74c4; --red: #b8413f;
+    --shadow: 0 18px 40px rgba(70, 100, 150, .16), 0 2px 6px rgba(70, 100, 150, .10);
+    --font: "Noto Sans TC", "Microsoft JhengHei UI", "Microsoft JhengHei", "PingFang TC", sans-serif;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { min-height: 100%; }
+  body {
+    font-family: var(--font); color: var(--ink); min-height: 100vh; min-height: 100dvh;
+    display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 24px 16px;
+    background:
+      radial-gradient(ellipse 55% 45% at 50% 50%, rgba(255, 255, 255, .85), rgba(255, 255, 255, 0) 70%),
+      radial-gradient(ellipse 40% 35% at 8% 12%, rgba(214, 200, 246, .55), rgba(214, 200, 246, 0) 70%),
+      radial-gradient(ellipse 45% 40% at 95% 95%, rgba(246, 214, 232, .45), rgba(246, 214, 232, 0) 70%),
+      radial-gradient(ellipse 50% 40% at 90% 10%, rgba(190, 220, 255, .6), rgba(190, 220, 255, 0) 70%),
+      linear-gradient(165deg, #edf2fb 0%, #dfe8f7 55%, #d7e2f4 100%);
+    background-attachment: fixed;
+  }
+  .brand { font-size: 40px; font-weight: 800; color: var(--ink-2); letter-spacing: .5px; margin-bottom: 18px; }
+  .card {
+    width: min(420px, 100%); padding: 28px 28px 24px; border-radius: 30px;
+    background: rgba(255, 255, 255, .78); border: 2px solid #fff; box-shadow: var(--shadow);
+    backdrop-filter: blur(14px) saturate(1.15); -webkit-backdrop-filter: blur(14px) saturate(1.15);
+  }
+  .head { display: flex; align-items: center; gap: 14px; margin-bottom: 20px; }
+  .orb { width: 64px; height: 64px; flex: none; border-radius: 50%; position: relative; overflow: hidden;
+    background:
+      radial-gradient(circle at 32% 24%, rgba(255, 255, 255, 1) 0 7%, rgba(255, 255, 255, 0) 22%),
+      radial-gradient(circle at 50% 50%, rgba(255, 255, 255, 0) 58%, rgba(255, 255, 255, .85) 74%, rgba(214, 230, 255, .95) 100%),
+      radial-gradient(circle at 50% 56%, #e6f1ff 0%, #cfe2fd 45%, #e2ecfd 75%, #f6f9ff 100%);
+    box-shadow: 0 0 24px rgba(140, 180, 255, .55), inset 0 0 12px rgba(255, 255, 255, .95), inset -4px -6px 14px rgba(130, 160, 255, .28); }
+  .orb::before { content: ""; position: absolute; inset: 20%; border-radius: 50%; filter: blur(6px); opacity: .8;
+    background: conic-gradient(from 200deg, rgba(120, 150, 255, 0) 0deg, rgba(110, 140, 255, .75) 90deg, rgba(80, 185, 255, .7) 170deg, rgba(240, 150, 225, .55) 250deg, rgba(120, 150, 255, 0) 360deg);
+    animation: spin 7s linear infinite; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  @media (prefers-reduced-motion: reduce) { .orb::before { animation: none; } }
+  .title { font-size: 28px; font-weight: 900; letter-spacing: 3px; color: var(--ink); }
+  .sub { font-size: 14px; font-weight: 700; color: var(--ink-3); letter-spacing: 1px; margin-top: 2px; }
+  .tabs { display: flex; gap: 4px; padding: 4px; margin-bottom: 18px; border-radius: 999px; background: rgba(255, 255, 255, .6); border: 1.5px solid #fff; }
+  .tabs button { flex: 1; font: inherit; font-size: 16px; font-weight: 800; color: var(--ink-2); letter-spacing: 2px; padding: 9px 0; border: 0; border-radius: 999px; background: transparent; cursor: pointer; }
+  .tabs button[aria-selected="true"] { color: var(--ink); background: linear-gradient(180deg, rgba(214, 233, 255, .98), rgba(176, 210, 250, .92)); box-shadow: 0 4px 10px rgba(70, 110, 170, .2); }
+  label { display: block; font-size: 15px; font-weight: 700; color: var(--ink-2); margin: 12px 0 6px; }
+  input {
+    font: inherit; font-size: 16px; color: var(--ink); width: 100%; height: 48px; padding: 0 14px; outline: none;
+    background: rgba(255, 255, 255, .95); border: 1.5px solid rgba(150, 170, 200, .5); border-radius: 14px;
+  }
+  input:focus { border-color: var(--blue); box-shadow: 0 0 0 3px rgba(63, 116, 196, .15); }
+  .hint { font-size: 13px; color: var(--ink-3); margin-top: 5px; line-height: 1.5; }
+  .error { min-height: 22px; margin-top: 14px; font-size: 15px; font-weight: 700; color: var(--red); line-height: 1.5; }
+  .go {
+    width: 100%; height: 56px; margin-top: 6px; font: inherit; font-size: 20px; font-weight: 900; letter-spacing: 6px; color: var(--ink); cursor: pointer;
+    border: 2px solid #fff; border-radius: 28px; box-shadow: var(--shadow);
+    background: linear-gradient(180deg, rgba(214, 233, 255, .98), rgba(176, 210, 250, .92));
+  }
+  .go:active:not(:disabled) { transform: scale(.98); }
+  .go:disabled { opacity: .55; cursor: default; }
+  .note { width: min(420px, 100%); margin-top: 16px; font-size: 13px; line-height: 1.7; color: var(--ink-3); text-align: center; }
+  [hidden] { display: none !important; }
+</style>
+</head>
+<body>
+<div class="brand">Ssun</div>
+<main class="card">
+  <div class="head">
+    <div class="orb" aria-hidden="true"></div>
+    <div><div class="title">小賈維斯</div><div class="sub">雲端版・語音助理</div></div>
+  </div>
+  <div class="tabs" role="tablist">
+    <button type="button" role="tab" id="tab-login" aria-selected="true">登入</button>
+    <button type="button" role="tab" id="tab-register" aria-selected="false">註冊</button>
+  </div>
+  <form id="form" novalidate>
+    <label for="user">帳號名稱</label>
+    <input id="user" name="username" autocomplete="username" autocapitalize="off" spellcheck="false" maxlength="32" required>
+    <div class="hint" id="user-hint" hidden>2～32 個字，可以用中英文、數字、底線和減號。</div>
+    <label for="pass">密碼</label>
+    <input id="pass" name="password" type="password" autocomplete="current-password" maxlength="128" required>
+    <div class="hint" id="pass-hint" hidden>至少 6 個字。</div>
+    <div id="pass2-box" hidden>
+      <label for="pass2">再輸入一次密碼</label>
+      <input id="pass2" type="password" autocomplete="new-password" maxlength="128">
+    </div>
+    <div class="error" id="error" role="alert"></div>
+    <button class="go" id="go" type="submit">登入</button>
+  </form>
+</main>
+<p class="note">這是測試中的服務。登入後，網頁會使用你的麥克風（以及你允許的相機），聲音和畫面會傳到伺服器上辨識與處理，不是在你的電腦上。請不要說出敏感的個人資料。</p>
+<script>
+(() => {
+  'use strict';
+  const $ = (id) => document.getElementById(id);
+  let mode = 'login';
+  // 已經登入：直接回主畫面
+  fetch('/api/me', { credentials: 'same-origin' }).then((r) => { if (r.ok) location.replace('/'); }).catch(() => {});
+  try { const last = localStorage.getItem('lc.lastUser'); if (last) $('user').value = last; } catch (e) { /* 無痕模式 */ }
+
+  function setMode(m) {
+    mode = m;
+    $('tab-login').setAttribute('aria-selected', m === 'login');
+    $('tab-register').setAttribute('aria-selected', m === 'register');
+    $('go').textContent = m === 'login' ? '登入' : '註冊';
+    $('pass2-box').hidden = m === 'login';
+    $('user-hint').hidden = $('pass-hint').hidden = m === 'login';
+    $('pass').autocomplete = m === 'login' ? 'current-password' : 'new-password';
+    $('error').textContent = '';
+    ($('user').value ? $('pass') : $('user')).focus();
+  }
+  $('tab-login').onclick = () => setMode('login');
+  $('tab-register').onclick = () => setMode('register');
+  if (location.hash === '#register') setMode('register');
+
+  $('form').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const username = $('user').value.trim();
+    const password = $('pass').value;
+    const err = $('error');
+    err.textContent = '';
+    if (!username) { err.textContent = '請輸入帳號名稱。'; $('user').focus(); return; }
+    if (!password) { err.textContent = '請輸入密碼。'; $('pass').focus(); return; }
+    if (mode === 'register') {
+      if (username.length < 2 || username.length > 32 || !/^[\p{L}\p{N}_-]+$/u.test(username)) {
+        err.textContent = '帳號名稱要 2～32 個字，只能用中英文、數字、底線和減號。'; $('user').focus(); return;
+      }
+      if (password.length < 6) { err.textContent = '密碼至少要 6 個字。'; $('pass').focus(); return; }
+      if (password !== $('pass2').value) { err.textContent = '兩次輸入的密碼不一樣。'; $('pass2').focus(); return; }
+    }
+    const go = $('go');
+    go.disabled = true;
+    go.textContent = mode === 'login' ? '登入中…' : '註冊中…';
+    try {
+      const r = await fetch(mode === 'login' ? '/api/login' : '/api/register', {
+        method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ username, password }),
+      });
+      let data = {};
+      try { data = await r.json(); } catch (x) { /* 不是 JSON */ }
+      if (r.ok && data.ok !== false) {
+        try { localStorage.setItem('lc.lastUser', data.user || username); } catch (x) { /* 無痕模式 */ }
+        location.replace('/');
+        return;
+      }
+      err.textContent = data.error || (r.status === 429 ? '嘗試太多次了，請稍後再試。' : `發生錯誤（${r.status}），請稍後再試。`);
+    } catch (x) {
+      err.textContent = '連不到伺服器，請確認網路後再試一次。';
+    }
+    go.disabled = false;
+    go.textContent = mode === 'login' ? '登入' : '註冊';
+  });
+})();
+</script>
+</body>
+</html>

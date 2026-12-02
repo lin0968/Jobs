@@ -1,0 +1,10 @@
+# 小賈維斯雲端版（Linux、Python 3.12）的 Python 套件，由 cloud/setup.sh 用 uv 安裝。
+# PySide6 6.12 的 Linux 套件需要 glibc 2.34 以上（Ubuntu 22.04 以上）。
+PySide6==6.12.0
+sherpa-onnx==2.0.3
+numpy
+pypinyin==0.55.0
+aiohttp
+opencc-python-reimplemented
+# 不固定版本：YouTube 常改版，setup.sh 每次執行都會更新到最新版
+yt-dlp[default]

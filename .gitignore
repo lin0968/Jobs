@@ -1,0 +1,22 @@
+# 執行環境與暫存
+.venv/
+venv/
+__pycache__/
+*.pyc
+
+# 下載的模型（第一次啟動時自動下載）
+models/
+*.part
+
+# 個人資料：設定、記憶、使用者與聲紋、加密的 API 金鑰、記錄檔
+data/
+
+# 打包輸出與暫存
+dist/
+build/
+_dl/
+
+# 推論引擎執行檔（llama.cpp / whisper.cpp 的 Windows 版，見 README「使用的開源元件」）
+engine/
+
+*.log

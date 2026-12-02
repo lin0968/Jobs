@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#e2ebf8">
+<title>小賈維斯・Ssun JOBS</title>
+<link rel="stylesheet" href="app.css">
+<link rel="stylesheet" href="cloud.css">
+</head>
+<body class="cloud">
+<div id="stage">
+  <div id="page"></div>
+  <div id="overlay"></div>
+  <div id="header"></div>
+  <div id="conn">正在連線到小賈維斯……</div>
+</div>
+<!-- 雲端版：瀏覽器就是麥克風、喇叭、相機；app.js 只負責畫面，cloud*.js 負責連線與音訊 -->
+<script>window.LOCALCHAT_CLOUD = true;</script>
+<script src="icons.js"></script>
+<script src="app.js"></script>
+<script src="cloud-audio.js"></script>
+<script src="cloud.js"></script>
+<script src="panel.js"></script>
+</body>
+</html>
