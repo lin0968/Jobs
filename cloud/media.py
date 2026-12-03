@@ -232,12 +232,61 @@ def token_of(url: str) -> str:
     return (url or "").rsplit("/", 1)[-1]
 
 
+def _bili_json(url: str) -> dict:
+    """帶 buvid Cookie 呼叫 Bilibili API；被擋 412 就換一組新的 Cookie 再試一次。"""
+    for fresh in (False, True):
+        req = urllib.request.Request(url, headers={"User-Agent": UA, "Referer": "https://www.bilibili.com/",
+                                                   "Accept": "application/json, text/plain, */*"})
+        try:
+            with _bili_opener(fresh).open(req, timeout=10) as r:
+                data = json.loads(r.read())
+        except urllib.error.HTTPError as e:
+            if e.code == 412 and not fresh:
+                continue
+            raise
+        if data.get("code") == 0:
+            return data.get("data") or {}
+        if fresh:
+            raise RuntimeError(f"Bilibili API 失敗（{data.get('code')} {data.get('message')}）")
+    raise RuntimeError("Bilibili API 失敗")
+
+
+def _resolve_bilibili(item: MediaItem) -> dict:
+    """Bilibili 的音訊：用官方播放 API（view 取 cid → playurl 的 DASH 音軌）。
+    機房 IP 用 yt-dlp 會被擋 412；官方 API 帶 buvid Cookie 就可以（和搜尋一樣）。"""
+    m = re.search(r"(BV[0-9A-Za-z]{10})", item.page)
+    if not m:
+        raise RuntimeError("看不懂這個 Bilibili 網址")
+    bvid = m.group(1)
+    view = _bili_json("https://api.bilibili.com/x/web-interface/view?bvid=" + bvid)
+    cid = view.get("cid") or ((view.get("pages") or [{}])[0]).get("cid")
+    if not cid:
+        raise RuntimeError("找不到這部影片的 cid")
+    play = _bili_json(f"https://api.bilibili.com/x/player/playurl?bvid={bvid}&cid={cid}&fnval=16&fnver=0&fourk=0")
+    audios = ((play.get("dash") or {}).get("audio")) or []
+    if not audios:
+        raise RuntimeError("這部影片沒有可用的音軌")
+    best = max(audios, key=lambda a: a.get("bandwidth") or 0)
+    url = best.get("baseUrl") or best.get("base_url") or ((best.get("backupUrl") or best.get("backup_url") or [None])[0])
+    if not url:
+        raise RuntimeError("找不到音訊網址")
+    return {"url": url, "headers": {"User-Agent": UA, "Referer": "https://www.bilibili.com/"},
+            "mime": "audio/mp4", "at": time.time(), "duration": view.get("duration")}
+
+
 def resolve(item: MediaItem, force: bool = False) -> dict:
-    """用 yt-dlp 找出音訊的實際網址（同一個項目同時只解析一次）。失敗丟例外。"""
+    """用 yt-dlp 找出音訊的實際網址（同一個項目同時只解析一次）。失敗丟例外。
+    Bilibili 先用官方 API（機房 IP 也能用），不行才用 yt-dlp。"""
     with item.lock:
         r = item.resolved
         if r and not force and time.time() - r["at"] < RESOLVE_TTL:
             return r
+        if item.platform == "bilibili":
+            try:
+                item.resolved, item.error = _resolve_bilibili(item), None
+                return item.resolved
+            except Exception as e:
+                item.error = str(e)[:200]          # 再試 yt-dlp
         from yt_dlp import YoutubeDL
         opts = {"quiet": True, "no_warnings": True, "skip_download": True, "noplaylist": True, "socket_timeout": 15,
                 "format": AUDIO_FORMAT, "source_address": "0.0.0.0"}     # 固定用 IPv4：轉送時也用 IPv4 去抓
