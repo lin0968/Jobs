@@ -152,21 +152,50 @@ class CloudMusic:
             if not picks:
                 notes.append(f"{name} 找不到")
                 continue
+            first_audio = None
+            if platform == "youtube" and self._mode() == "audio":
+                # 只播聲音（手機切到別的 App 也能繼續播）要伺服器拿得到音訊；YouTube 擋了機房 IP 時改用 Bilibili 的聲音
+                if not media.youtube_audio_blocked():
+                    first_audio = media.register(self.account, "youtube", picks[0].get("page") or "")
+                if first_audio is None or not media.check_audio(first_audio, self.account):
+                    alt = self._bilibili_audio(query)
+                    if alt:
+                        rest = [p for p in order[i + 1:] if p != "bilibili"]
+                        with self.lock:
+                            self.query, self.order = query, rest
+                        self._send_play("bilibili", alt, "YouTube 不能只播聲音，改用 Bilibili（可以背景播放）")
+                        return f"（YouTube 不能只播聲音，改用 Bilibili）正在用 Bilibili 播放：{alt[0]['title']}"
+                    first_audio = None          # Bilibili 也不行：照樣用 YouTube（網頁會改用影片播放）
             with self.lock:
                 self.query, self.order = query, order[i + 1:]
             note = "，".join(notes)
-            self._send_play(platform, picks, f"{note}，改用 {name}" if note else "")
+            self._send_play(platform, picks, f"{note}，改用 {name}" if note else "", first_audio)
             return (f"（{note}，改用 {name}）" if note else "") + f"正在用 {name} 播放：{picks[0]['title']}"
         if failed == len(order):
             return "搜尋影片失敗，可能是伺服器的網路被影音平台限制了，請稍後再試。"
         return f"在 YouTube、Bilibili、優酷都找不到「{query}」。"
 
-    def _send_play(self, platform: str, picks: list[dict], note: str = ""):
+    def _bilibili_audio(self, query: str) -> list[dict]:
+        """YouTube 拿不到聲音時：Bilibili 搜同一首，第一個要真的拿得到音訊才用。"""
+        try:
+            picks = candidates(media.search("bilibili", query, 10))
+        except Exception:
+            return []
+        if not picks:
+            return []
+        url = media.register(self.account, "bilibili", picks[0].get("page") or "")
+        if url is None or not media.check_audio(url, self.account):
+            return []
+        picks[0] = {**picks[0], "_audio": url}          # 已經解析好的代碼，送出時沿用
+        return picks
+
+    def _send_play(self, platform: str, picks: list[dict], note: str = "", first_audio: str | None = None):
         mode = self._mode()
         items = []
-        for p in picks:
+        for n, p in enumerate(picks):
             item = {k: p.get(k) for k in ("id", "title", "duration", "thumb", "embed", "page")}
-            item["audio"] = media.register(self.account, platform, p.get("page") or "")
+            ready = p.get("_audio") or (first_audio if n == 0 else None)
+            item["audio"] = ready or media.register(self.account, platform, p.get("page") or "")
             items.append(item)
         with self.lock:
             target = self._target()

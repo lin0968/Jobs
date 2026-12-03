@@ -310,6 +310,30 @@ def resolve(item: MediaItem, force: bool = False) -> dict:
         return item.resolved
 
 
+YT_BLOCK_TTL = 30 * 60      # YouTube 擋了這台伺服器的 IP 之後，多久內不再試（直接改用 Bilibili 的聲音）
+YT_BLOCKED = re.compile(r"not a bot|Sign in to confirm|HTTP Error 429", re.I)
+_yt = {"blocked_until": 0.0}
+
+
+def youtube_audio_blocked() -> bool:
+    return time.time() < _yt["blocked_until"]
+
+
+def check_audio(url: str, account: int) -> bool:
+    """先解析一次音訊網址（結果留在項目裡，播放時不用再等）；拿不到回 False。
+    YouTube 常擋機房 IP（要求「證明不是機器人」）：遇到就記下來，30 分鐘內不再試。"""
+    item = lookup(token_of(url), account)
+    if item is None:
+        return False
+    try:
+        resolve(item)
+        return True
+    except Exception as e:
+        if item.platform == "youtube" and YT_BLOCKED.search(str(e)):
+            _yt["blocked_until"] = time.time() + YT_BLOCK_TTL
+        return False
+
+
 def prefetch(url: str, account: int):
     """手機等會用音訊播放的裝置：先在背景解析第一首，按播放時就不用等。"""
     item = lookup(token_of(url), account)

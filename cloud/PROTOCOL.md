@@ -179,6 +179,9 @@
 - `mode`：`video`（影片卡片）或 `audio`（只有聲音：`<audio>` 播 `audio`，切換 App、鎖定螢幕也會繼續播，有鎖定畫面控制）。
   設定 `play_mode`：`auto`（`hello` 的 `audio_first`＝手機、平板、Safari 用 `audio`，其他用 `video`）、`video`、`audio`。
   `mode` 是 `audio` 時伺服器先在背景解析第一個的音訊。
+  YouTube 擋這台伺服器的 IP（機房常見，要求「證明不是機器人」）而 `mode` 是 `audio` 時：伺服器先試解析，拿不到就自動在
+  Bilibili 搜同一首、確定拿得到音訊後改送 Bilibili（`note`：「YouTube 不能只播聲音，改用 Bilibili（可以背景播放）」），
+  之後 30 分鐘直接用 Bilibili，不再試 YouTube；Bilibili 也不行才照送 YouTube（網頁改用影片）。`video` 不受影響。
 - 網頁的處理：
   - 第一次點擊／按鍵時用無聲音訊解鎖 `<audio>`、恢復 AudioContext，之後伺服器叫播放都能自動出聲。
   - 影片被瀏覽器擋自動出聲（YouTube `onAutoplayBlocked`，或 4.5 秒內沒開始播）：有 `audio` 就改用只有聲音；
