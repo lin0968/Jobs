@@ -150,6 +150,26 @@ RunPod 內建的「Migrate」只能換到**同型號**的 GPU，而且 pod ID �
 開機後 2～3 分鐘服務就起來，網址是新 pod 的網址。舊的 pod 確認不用後再 Terminate（Volume 不會被刪除）。
 這台電腦的指令：`deploy_localchat.py create --gpu "<GPU 型號>" --dc <資料中心> --volume <Volume ID> --max-cost <每小時上限>`。
 
+### 用自己的網域（Cloudflare Tunnel，例如 https://app.ssun.tw）
+
+RunPod 的網址（`https://<pod ID>-8000.proxy.runpod.net`）換 pod 就會變；用 Cloudflare Tunnel 可以換成固定的網址，
+pod 不用開任何連接埠（pod 主動連到 Cloudflare），HTTPS 憑證也由 Cloudflare 自動處理。
+
+1. **網域交給 Cloudflare 管**：Cloudflare 網頁「新增網域」→ 選免費方案 → 檢查匯入的 DNS 紀錄（有公司信箱的話 MX 一定要在）→
+   到買網域的地方（例如 GoDaddy）把名稱伺服器換成 Cloudflare 給的兩個。生效要幾分鐘到幾小時。
+2. **建立 Tunnel**：Cloudflare 網頁「Tunnels → 建立 Tunnel」，取個名字；接著「新增路由 → 已發佈的應用程式」：
+   子網域 `app`、網域選你的網域、服務 URL `http://localhost:8000`。DNS 紀錄會自動建立。
+3. **把權杖放到 pod**：Tunnel 頁面的「Tunnel token」按 Copy，然後在這台電腦執行
+   `RunPodManager\.venv\Scripts\python.exe RunPodManager\tools\set_tunnel_token.py <pod ID>`
+   （權杖不會顯示；寫進 pod 的 `/workspace/localchat-data/cloudflared.token`，並啟動 Tunnel）。
+   不用這個工具也可以：在 pod 上把權杖存成那個檔案（只放權杖一行），再執行 `bash cloud/tunnel.sh restart`。
+
+之後 pod 每次開機，`boot.sh` 會自動啟動 Tunnel（`cloud/tunnel.sh`；cloudflared 放在 `/workspace/localchat-tools/bin`，
+第一次會自動下載）。`stop.sh`／`start.sh` 重新啟動伺服器時不會動到 Tunnel，重啟那 1～3 分鐘網址會回 502。
+換 pod：在新 pod 上照第 3 步再做一次，網址不變；舊 pod 要先 Stop，否則兩台會輪流接到流量。
+查狀態：`bash cloud/tunnel.sh status`；紀錄：`/workspace/localchat-data/cloudflared.log`。
+Google 登入要把新網址（例如 `https://app.ssun.tw`）加進 Google Cloud Console 用戶端 ID 的「已授權的 JavaScript 來源」。
+
 ## 更新程式
 
 1. 在這台電腦重新打包（同「準備」那一節）。

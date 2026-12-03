@@ -6,5 +6,7 @@
 # 程式、引擎、模型、帳號資料都在 /workspace 硬碟上，所以重開機不用重新安裝；
 # 系統套件在容器磁碟上會被清掉，cloud/start.sh 會自動補裝。
 cd /workspace/localchat || exit 0
+# 自己的網域（Cloudflare Tunnel）：有 /workspace/localchat-data/cloudflared.token 才會啟動，見 cloud/tunnel.sh
+[ -f cloud/tunnel.sh ] && nohup bash cloud/tunnel.sh > /workspace/tunnel.out 2>&1 < /dev/null &
 nohup bash cloud/start.sh > /workspace/start.out 2>&1 < /dev/null &
 exit 0

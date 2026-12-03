@@ -105,6 +105,20 @@
   .link-box .go { height: 48px; font-size: 17px; letter-spacing: 2px; margin-top: 10px; }
   .note { width: min(420px, 100%); margin-top: 16px; font-size: 13px; line-height: 1.7; color: var(--ink-3); text-align: center; }
   .note .linkbtn { font-weight: 700; }
+  /* 公司官網卡片（小太陽 AI）；主畫面的官網按鈕在 company.js */
+  .company { display: flex; align-items: center; gap: 14px; width: min(420px, 100%); margin-top: 16px; padding: 14px 14px 14px 16px;
+    border-radius: 24px; text-decoration: none; color: #4a2a00; border: 2px solid #fff; box-shadow: var(--shadow);
+    background: linear-gradient(135deg, rgba(255, 249, 240, .96), rgba(255, 226, 190, .94)); transition: transform .15s ease, box-shadow .15s ease; }
+  .company:hover { transform: translateY(-2px); box-shadow: 0 22px 44px rgba(200, 120, 40, .22), 0 2px 6px rgba(70, 100, 150, .10); }
+  .company:focus-visible { outline: 3px solid rgba(240, 140, 30, .55); outline-offset: 3px; }
+  .company-sun { width: 48px; height: 48px; flex: none; border-radius: 50%; display: grid; place-items: center; background: #1d2433; color: #f39a2b; }
+  .company-sun svg { width: 30px; height: 30px; display: block; }
+  .company-txt { flex: 1; min-width: 0; }
+  .company-txt b { display: block; font-size: 18px; font-weight: 900; letter-spacing: 1px; color: #3d2400; }
+  .company-txt small { display: block; font-size: 13px; font-weight: 700; color: #8a5a1c; margin-top: 2px; line-height: 1.45; }
+  .company-txt small span { white-space: nowrap; }
+  .company-go { flex: none; font-size: 15px; font-weight: 800; color: #fff; background: #ec8a1f; padding: 9px 15px; border-radius: 999px;
+    box-shadow: 0 4px 12px rgba(236, 138, 31, .32); white-space: nowrap; }
   [hidden] { display: none !important; }
   /* 隱私權說明（對話框） */
   dialog { width: min(640px, calc(100% - 24px)); max-height: min(86vh, 860px); margin: auto; padding: 0; border: 2px solid #fff; border-radius: 26px;
@@ -130,6 +144,11 @@
     .orb { width: 54px; height: 54px; }
     .title { font-size: 25px; }
     .dlg-body { padding: 12px 16px 6px; font-size: 14.5px; }
+    .company { gap: 11px; padding: 12px 12px 12px 13px; border-radius: 22px; }
+    .company-sun { width: 42px; height: 42px; }
+    .company-sun svg { width: 26px; height: 26px; }
+    .company-txt b { font-size: 16.5px; }
+    .company-go { padding: 8px 12px; font-size: 14px; }
   }
 </style>
 </head>
@@ -210,6 +229,11 @@
     <a class="preview" href="preview.html">先看操作預覽 →</a>
   </div>
 </main>
+<a class="company" href="https://sunai-j7q8bw37.manus.space/" target="_blank" rel="noopener" aria-label="小太陽 AI 官方網站（在新分頁開啟）">
+  <span class="company-sun" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="4.3" fill="currentColor"/><path d="M12 2.6v2.3M12 19.1v2.3M2.6 12h2.3M19.1 12h2.3M5.4 5.4l1.6 1.6M17 17l1.6 1.6M5.4 18.6 7 17M17 7l1.6-1.6" stroke="currentColor" stroke-width="2" stroke-linecap="round" fill="none"/></svg></span>
+  <span class="company-txt"><b>小太陽 AI 官方網站</b><small><span>AI 代理人</span> × <span>人形機器人</span> × <span>本地運算</span></small></span>
+  <span class="company-go" aria-hidden="true">前往 ↗</span>
+</a>
 <p class="note">這是測試中的服務。登入後，網頁會使用你的麥克風（以及你允許的相機），聲音和畫面會傳到伺服器上辨識與處理，不是在你的電腦上。請不要說出敏感的個人資料。
   <button type="button" class="linkbtn open-privacy">隱私權與資料保密說明</button></p>
 
