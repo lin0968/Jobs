@@ -10,8 +10,6 @@
     }
   },
   "run": {
-    "script": "C:/Users/cc/Documents/AI/YouTubeMusic/yt_music.py",
-    "python": "C:/Users/cc/AppData/Local/Programs/Python/Python312/python.exe",
     "timeout": 30
   }
 }

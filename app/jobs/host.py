@@ -19,7 +19,8 @@ from datetime import datetime
 import numpy as np
 from PySide6.QtCore import QTimer, Signal
 from PySide6.QtGui import QGuiApplication
-from PySide6.QtWidgets import (QApplication, QCheckBox, QHBoxLayout, QLabel, QLineEdit, QPushButton, QSpinBox)
+from PySide6.QtWidgets import (QApplication, QCheckBox, QComboBox, QHBoxLayout, QLabel, QLineEdit, QPushButton,
+                               QSpinBox)
 
 import config
 from ..paths import DATA, ROOT
@@ -30,6 +31,7 @@ from .alarms import Alarms
 from .browser import open_ui
 from .home import DeviceError, Home
 from .intents import PAGE_NAMES, Intent
+from .music import WebMusic
 from .report import MinutesTask, ReportTask
 from .server import Server
 from .tools import TOOLS
@@ -86,6 +88,10 @@ def _volume_key(direction: str, level: int | None = None):
             ctypes.windll.user32.keybd_event(key, 0, 2, 0)
 
 
+PLATFORM_CHOICES = (("auto", "自動（中國大陸用 Bilibili，其他地方用 YouTube）"), ("youtube", "YouTube"),
+                    ("bilibili", "Bilibili"))        # 優酷的內嵌播放器在 Edge 不能播，桌面版不用
+
+
 class JobsWindow(MainWindow):
     web_action = Signal(dict)
 
@@ -125,6 +131,7 @@ class JobsWindow(MainWindow):
         self.web_action.connect(self._on_web_action)
 
         self.server = self._make_server()
+        self.music = self._make_music()
         self.timers = []
         for ms, fn in ((1000, self._tick), (66, self._send_level), (30_000, self._refresh_status),
                        (30 * 60_000, self._refresh_weather)):
@@ -161,6 +168,12 @@ class JobsWindow(MainWindow):
     def _make_server(self):
         return Server(ROOT / "web", on_action=self.web_action.emit)
 
+    def _make_music(self):
+        """播放音樂／影片的工具：在 JOBS 畫面裡播（取代要外部腳本的資料夾技能 skills/yt_music）。雲端版換成 cloud/music.py。"""
+        music = WebMusic(lambda msg: self.server.hub.publish("music", msg), self.settings)
+        self.skills.add(music)
+        return music
+
     def _transcribe(self, wav: bytes, hint: str = "") -> str:
         # 語音辨識都帶入喚醒詞，跟續對話中先叫名字時才不會聽錯
         return self.whisper.transcribe(wav, hint, "、".join(self._wake_words()))
@@ -184,6 +197,18 @@ class JobsWindow(MainWindow):
 
     def _show_settings_window(self):
         self._open_settings(True)
+
+    def _send(self, text: str, speaker: int | None = None) -> bool:
+        """音樂／影片在播時「關閉影片」「停止播放」「暫停一下」「繼續播放」：不經模型直接處理（快，小模型也不會判斷錯）。"""
+        music = getattr(self, "music", None)
+        mode = music.quick(text) if music is not None else None
+        if mode is None:
+            return super()._send(text, speaker)
+        name = self.profiles.items[speaker]["name"].strip() if speaker is not None else ""
+        self.chat.add_user(text, name or None)
+        self.history.append({"role": "user", "content": f"{name}：{text}" if name else text})
+        self._reply(music.run({"mode": mode, "query": ""}), followup=False)
+        return True
 
     def _model_busy(self) -> bool:
         return super()._model_busy() or self.task is not None      # 研究報告還在用目前的模型
@@ -1017,6 +1042,17 @@ class JobsWindow(MainWindow):
                 self._end_session()
         elif action == "talk":
             self._listen_now()
+        elif action == "music":                 # 播放卡片回報狀態（或網頁剛連上時的 hello）
+            if data.get("t") == "hello":
+                self.music.hello(data)
+            else:
+                note = self.music.on_client(str(data.get("state") or ""), data)
+                if note:
+                    self.statusBar().showMessage(note, 8000)
+        elif action == "volume":                # 播放卡片的大聲／小聲（桌面版調 Windows 音量）
+            direction = str(data.get("dir") or "")
+            if direction in ("up", "down", "mute", "unmute"):
+                self._set_volume(direction)
 
     # ── 設定頁加上 JOBS 介面的選項 ──────────────────────────────────
     def _settings_tab(self):
@@ -1048,6 +1084,18 @@ class JobsWindow(MainWindow):
         self.window_spin.setToolTip("叫醒我或我回答完後，這段時間內不用再叫名字就能接著說；時間到要重新呼喚。")
         self.window_spin.valueChanged.connect(lambda v: self.settings.__setitem__("conversation_seconds", v))
         row.addWidget(self.window_spin)
+        row.addStretch(1)
+        box.append(row)
+        row = QHBoxLayout()
+        row.addWidget(QLabel("播放音樂、影片優先用"))
+        self.platform_combo = QComboBox()
+        for key, label in PLATFORM_CHOICES:
+            self.platform_combo.addItem(label, key)
+        self.platform_combo.setCurrentIndex(max(0, self.platform_combo.findData(self.settings["video_platform"])))
+        self.platform_combo.setToolTip("找不到或不能播放時，會自動改用其他平台。")
+        self.platform_combo.currentIndexChanged.connect(
+            lambda _i: self.settings.__setitem__("video_platform", self.platform_combo.currentData()))
+        row.addWidget(self.platform_combo)
         row.addStretch(1)
         box.append(row)
         self.full_check = QCheckBox("全螢幕顯示（下次開啟生效；按 Alt+F4 關閉）")

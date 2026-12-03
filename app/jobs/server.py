@@ -5,7 +5,7 @@
   GET  /api/state   目前的畫面狀態
   POST /api/action  觸控動作（JSON），交給 on_action 處理
 
-只接受本機連線（127.0.0.1），/events 與 /api/* 需要網址上的 t=存取碼，免得別的程式亂送指令。
+只接受本機連線（聽 127.0.0.1，網址用 localhost），/events 與 /api/* 需要網址上的 t=存取碼，免得別的程式亂送指令。
 直接執行 `python -m app.jobs.server` 會開一個只有示範畫面的伺服器（網址加 ?demo=ui-01…）。
 """
 import json
@@ -151,7 +151,8 @@ class Server:
 
     @property
     def url(self) -> str:
-        return f"http://127.0.0.1:{self.port}/?t={self.token}"
+        # 網址用 localhost 不用 127.0.0.1：YouTube 內嵌播放器在 127.0.0.1 的網頁裡幾乎每支音樂影片都回錯誤 150（不能嵌入）
+        return f"http://localhost:{self.port}/?t={self.token}"
 
     def start(self):
         self.thread.start()

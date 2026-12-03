@@ -4,6 +4,7 @@
 """
 import sys
 import tempfile
+import time
 from datetime import datetime, timedelta
 from pathlib import Path
 
@@ -247,6 +248,84 @@ check("places text names", "1. 阿明小吃（台式，180 公尺，營業中）
 check("places map url address", shown["overlay"]["items"][0]["url"].startswith("https://www.google.com/maps/search/?api=1&query="), True)
 check("places map url point", shown["overlay"]["items"][1]["url"].endswith("/@22.630000,120.310000,18z"), True)
 check("places none", places.present({**fake, "items": []}, "瀏覽器沒有允許取得位置")["overlay"]["kind"], "answer")
+
+# ── 音樂／影片（桌面版 JOBS：程式內建搜尋＋畫面裡的播放卡；搜尋用假的，不連網）──
+from app import media  # noqa: E402
+from app.jobs import music as jmusic  # noqa: E402
+
+sent = []
+calls = []
+fake_results = {
+    "youtube": [{"platform": "youtube", "id": f"y{i}", "title": f"YT {i}", "duration": d, "thumb": "", "embed": "", "page": ""}
+                for i, d in enumerate([3600, None, 250, 200, 30, 900, 240])],
+    "bilibili": [{"platform": "bilibili", "id": "BV1", "title": "B 1", "duration": 260, "thumb": "", "embed": "e", "page": "p"}],
+    "youku": [],
+}
+real_search = media.search
+
+
+def fake_search(platform, query, count=10):
+    calls.append(platform)
+    if platform == "youku" and query == "壞":
+        raise RuntimeError("down")
+    return fake_results[platform]
+
+
+media.search = fake_search
+try:
+    m = jmusic.WebMusic(sent.append, {"video_platform": "auto"})
+    m.client = {"tz": "Asia/Taipei", "lang": "zh-TW"}
+    check("music name", m.name, "yt_music")
+    check("music no external script", (m.check(), m.problem), (None, None))
+    check("music triggered", (m.triggered("播放周杰倫的晴天"), m.triggered("今天天氣如何")), (True, False))
+    reply = m.run({"mode": "song", "query": "晴天"})
+    check("music play reply", reply, "正在用 YouTube 播放：YT 2")
+    play = sent[-1]
+    check("music play msg", (play["op"], play["platform"], play["mode"], [i["id"] for i in play["items"]]),
+          ("play", "youtube", "video", ["y2", "y3", "y4", "y6", "y0"]))       # 單曲長度（30 秒～12 分）排前面、最多 5 個
+    check("music playing", (m.playing(), m.speech_hint() != ""), (True, True))
+    check("music quick pause", m.quick("暫停一下"), "pause")
+    check("music quick stop", (m.quick("關閉影片"), m.quick("停"), m.quick("今天停車要多少錢")), ("stop", "stop", None))
+    check("music quick resume needs pause", m.quick("繼續播放"), None)
+    check("music wake pause", (m.call("pause", "wake"), sent[-1]["op"], m.paused_by), (True, "pause", "wake"))
+    check("music late playing report ignored", (m.on_client("playing", {}), m.paused_by), (None, "wake"))
+    check("music wake resume", (m.call("resume", "wake"), sent[-1]["op"], m.state), (True, "resume", "playing"))
+    m.pause("user")
+    check("music user pause not auto-resumed", m.call("resume", "wake"), False)
+    check("music quick resume", m.quick("繼續播放"), "resume")
+    check("music resume", m.run({"mode": "resume", "query": ""}), "已繼續播放。")
+    check("music card paused", (m.on_client("paused", {}), m.paused_by), (None, "user"))
+    m.resume("user")
+    note = m.on_client("error", {"code": 150})
+    check("music error falls back", note, "YouTube 的影片不能在這裡播放，改用 Bilibili 試試看。")
+    for _ in range(50):
+        if sent[-1].get("platform") == "bilibili":
+            break
+        time.sleep(0.05)
+    check("music fallback play", (sent[-1]["op"], sent[-1]["platform"], m.state), ("play", "bilibili", "playing"))
+    check("music closed", (m.on_client("closed", {}), m.playing(), m.quick("停止播放")), (None, False, None))
+    check("music stop idle", m.run({"mode": "stop", "query": ""}), "目前沒有在播放音樂或影片。")
+    m.settings["video_platform"] = "youku"                  # 桌面版不用優酷：當成自動
+    calls.clear()
+    check("music youku skipped", (m.run({"mode": "artist", "query": "五月天"}), calls), ("正在用 YouTube 播放：YT 2", ["youtube"]))
+    fake_results["bilibili"], saved = [], fake_results["bilibili"]
+    m.settings["video_platform"] = "bilibili"               # Bilibili 找不到 → YouTube
+    check("music bili empty", m.run({"mode": "artist", "query": "五月天"}), "（Bilibili 找不到，改用 YouTube）正在用 YouTube 播放：YT 2")
+    fake_results["youtube"], saved_yt = [], fake_results["youtube"]
+    check("music none", m.run({"mode": "song", "query": "沒有"}), "在 Bilibili、YouTube 都找不到「沒有」。")
+    fake_results["bilibili"], fake_results["youtube"] = saved, saved_yt
+    m.client = {"tz": "Asia/Shanghai", "lang": "zh-CN"}
+    m.settings["video_platform"] = "auto"
+    calls.clear()
+    m.run({"mode": "song", "query": "壞"})
+    check("music china order", calls[:1], ["bilibili"])
+    check("music stop", (m.run({"mode": "stop", "query": ""}), sent[-1]["op"]), ("已停止播放。", "stop"))
+    check("music empty query", m.run({"mode": "song", "query": ""}), "沒有說要播放哪首歌、哪位歌手或哪個影片。")
+finally:
+    media.search = real_search
+check("platform order tw", media.platform_order("auto", False), ["youtube", "bilibili", "youku"])
+check("platform order cn", media.platform_order("auto", True), ["youku", "bilibili", "youtube"])
+check("in china", (media.in_china("Asia/Shanghai"), media.in_china("Asia/Taipei"), media.in_china("", "zh-CN")), (True, False, True))
 
 total = len(TIMES) + len(CASES) + 60
 print("\n".join(failures) if failures else "all passed")

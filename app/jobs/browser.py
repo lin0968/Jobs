@@ -32,7 +32,8 @@ def open_ui(url: str, profile: Path, fullscreen: bool, size: tuple[int, int]):
     profile.mkdir(parents=True, exist_ok=True)
     args = [edge, f"--user-data-dir={profile}", "--no-first-run", "--no-default-browser-check", "--disable-sync",
             "--disable-features=Translate,msEdgeSidebarV2,msHubApps,msUndersideButton,msEdgeShopping",
-            "--disable-background-mode", "--overscroll-history-navigation=0"]
+            "--disable-background-mode", "--overscroll-history-navigation=0",
+            "--autoplay-policy=no-user-gesture-required"]          # 說「播放…」時影片直接出聲，不用先點畫面
     if fullscreen:
         args += ["--kiosk", url, "--edge-kiosk-type=fullscreen"]
     else:

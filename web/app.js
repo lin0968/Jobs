@@ -301,11 +301,21 @@ document.addEventListener('keydown', (e) => {
   if (e.code === 'Escape') act('dismiss');
 });
 
+// ── 音樂／影片（桌面版）：和雲端版同一個播放卡（cloud-media.js），伺服器用 event: music 叫它播放、暫停、停止，
+//    播放卡用 action: music 回報狀態；＋／－調電腦的音量 ───────────────────────────────
+const music = (!CLOUD && !DEMO && window.CloudMedia) ? window.CloudMedia.create({
+  send: (m) => act('music', m),
+  volume: () => ({ vol: 1, muted: false }),
+  setVolume: (dir) => act('volume', { dir }),
+  systemVolume: true,
+}) : null;
+
 // ── 連線 ─────────────────────────────────────────────────────
 function connect() {
   const es = new EventSource(`/events?t=${encodeURIComponent(TOKEN)}`);
   let lost = null;
   es.addEventListener('state', (e) => { S = JSON.parse(e.data); render(); });
+  es.addEventListener('music', (e) => { if (music) music.handle(JSON.parse(e.data)); });
   es.addEventListener('level', (e) => document.documentElement.style.setProperty('--lv', e.data));
   es.addEventListener('bye', () => {             // 小賈維斯結束了：關掉這個視窗
     es.close();
@@ -313,7 +323,11 @@ function connect() {
     $('#conn').textContent = '小賈維斯已結束，可以關閉這個視窗。';
     $('#conn').classList.add('show');
   });
-  es.onopen = () => { clearTimeout(lost); $('#conn').classList.remove('show'); };
+  es.onopen = () => {
+    clearTimeout(lost);
+    $('#conn').classList.remove('show');
+    if (music) { act('music', { t: 'hello', ...music.info() }); music.resync(); }    // 時區（決定影音平台）、還在播的音樂
+  };
   es.onerror = () => { lost = setTimeout(() => $('#conn').classList.add('show'), 2000); };
 }
 

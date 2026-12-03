@@ -47,7 +47,8 @@
     try { return URL.createObjectURL(new Blob([buf], { type: 'audio/wav' })); } catch (e) { return ''; }
   }
 
-  // deps：{ send(obj), toast(text, ms), on(event, fn), volume() → {vol, muted}, setVolume(dir, level, quiet), resumeAudio() }
+  // deps：{ send(obj), toast(text, ms), on(event, fn), volume() → {vol, muted}, setVolume(dir, level, quiet), resumeAudio(),
+  //         systemVolume }。systemVolume：桌面版，＋／－調電腦的音量（沒有滑桿），播放器本身固定 100%。
   function create(d) {
     document.body.insertAdjacentHTML('beforeend', `
       <div id="cl-music" class="noact" hidden data-view="video">
@@ -70,6 +71,7 @@
     const frame = q('.cl-mframe'), tap = q('.cl-mtap'), art = q('.cl-mart'), range = q('.cl-mvol input');
     const el = document.getElementById('cl-audio');
     el.setAttribute('webkit-playsinline', '');
+    if (d.systemVolume) card.classList.add('sysvol');
     const SILENT = silentUrl();
 
     const M = {
@@ -108,7 +110,7 @@
     function hide() { card.hidden = true; hideTap(); }
     function volNote() {
       const it = cur();
-      if (!it || !M.state || M.state === 'ended') return '';
+      if (d.systemVolume || !it || !M.state || M.state === 'ended') return '';
       if (M.view === 'video' && it.platform !== 'youtube') return '這個影片的音量請用影片上的控制或裝置的音量鍵調整';
       if (!CAN_SET_VOLUME) return 'iPhone／iPad 的音樂、影片音量請用側邊的音量鍵調整';
       return '';
@@ -117,7 +119,7 @@
       const { vol, muted } = d.volume();
       const pct = Math.round(vol * 100);
       if (document.activeElement !== range) range.value = String(pct);
-      q('.cl-mpct').textContent = muted ? '靜音' : `${pct}%`;
+      q('.cl-mpct').textContent = d.systemVolume ? '電腦音量' : (muted ? '靜音' : `${pct}%`);
       q('.cl-mnote').textContent = volNote() || M.note || '';
     }
     function showTap(kind) {

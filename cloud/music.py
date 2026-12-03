@@ -11,33 +11,12 @@
 - 暫停的規則與桌面版相同：喚醒時自動暫停（"wake"），說完自動接著播；使用者自己說暫停（"user"）就不會自動接著播。
 """
 import json
-import re
 import threading
 
-from app.jobs.intents import clean
-from app.paths import ROOT
+from app.jobs.music import SKILL_DIR, candidates, quick_mode  # noqa: F401  和桌面版共用
 from app.skills import _frontmatter
 
 from . import media
-
-SKILL_DIR = ROOT / "skills" / "yt_music"
-MAX_SONG_SECONDS = 12 * 60
-CANDIDATES = 5
-
-# 音樂在播（或暫停中）時的固定說法：不經模型，直接停止／暫停／繼續
-_NOUN = r"(?:音樂|音乐|影片|視頻|视频|歌曲|歌|mv|播放器|這首歌|这首歌|這首|这首)"
-_STOP = re.compile(rf"(?:把|將|将)?{_NOUN}?(?:給我|给我)?(?:關閉|關掉|關起來|关闭|关掉|关起来|停止|停掉|停下來|停下来|停|"
-                   rf"關了|关了|不要放了?|別放了?|别放了?|不要播了?|別播了?|别播了?|收起來|收起来)(?:播放)?{_NOUN}?(?:吧|了)?")
-_PAUSE = re.compile(rf"(?:先|把|將|将)?{_NOUN}?(?:先)?(?:暫停|暂停)(?:一下|播放)?{_NOUN}?(?:一下)?")
-_RESUME = re.compile(rf"(?:繼續|继续|接著|接着|恢復|恢复)(?:播放|放|播|聽|听)?{_NOUN}?(?:吧)?")
-_BARE_STOP = {"停", "停止", "停掉", "關掉", "關閉", "关掉", "关闭", "別放了", "别放了", "不要放了", "不要播了", "夠了", "够了"}
-
-
-def candidates(results: list[dict]) -> list[dict]:
-    """像單曲的（有長度、30 秒～12 分鐘）排前面；某些影片不允許嵌入，所以多給幾個備用。"""
-    songs = [r for r in results if r.get("duration") and 30 <= r["duration"] <= MAX_SONG_SECONDS]
-    others = [r for r in results if r not in songs]
-    return (songs + others)[:CANDIDATES]
 
 
 def search(query: str, count: int = 10) -> list[dict]:
@@ -225,19 +204,7 @@ class CloudMusic:
     # ── 固定說法（Session._handle 先問這裡）──────────────────────────────
     def quick(self, text: str) -> str | None:
         """音樂在播或暫停中時，「關閉影片」「停止播放」「暫停一下」「繼續播放」這類固定說法 → stop／pause／resume。"""
-        if not self.playing():
-            return None
-        core = clean(text).lower()
-        if not core or len(core) > 12:
-            return None
-        noun = bool(re.search(_NOUN, core)) or "播放" in core
-        if _PAUSE.fullmatch(core):
-            return "pause"
-        if _RESUME.fullmatch(core) and self.paused_by is not None:
-            return "resume"
-        if _STOP.fullmatch(core) and (noun or core in _BARE_STOP):
-            return "stop"
-        return None
+        return quick_mode(text, self.paused_by is not None) if self.playing() else None
 
     # ── 選用函式（Session 用 skills.each(...) 呼叫）──────────────────────
     def call(self, hook: str, *args):

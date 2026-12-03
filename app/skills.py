@@ -164,8 +164,9 @@ class Skills:
 
     def add(self, tool):
         """加入程式內建的工具（不是 skills\\ 資料夾裡的）。介面要和 Skill 一樣：
-        name、title、description、triggers、guide、parameters、problem、triggered()、run()、call()。"""
-        self.items.append(tool)
+        name、title、description、triggers、guide、parameters、problem、triggered()、run()、call()。
+        同名的資料夾技能會被取代（例如 JOBS 介面的音樂工具取代 skills\\yt_music）。"""
+        self.items = [s for s in self.items if s.name != tool.name] + [tool]
 
 
 def result_text(result) -> str:

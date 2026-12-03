@@ -174,6 +174,9 @@ class CloudSession(JobsWindow):
     def _make_server(self):
         return self.channel
 
+    def _make_music(self):
+        return self.music           # 雲端版的音樂（cloud/music.py）在 _create_services 就建立了
+
     def _set_volume(self, direction: str, level: int | None = None):
         """網頁的總音量（0～100%）：有收音分頁就送給它，沒有（只打字）就送給所有分頁。"""
         msg = {"t": "volume", "dir": direction}
@@ -346,17 +349,6 @@ class CloudSession(JobsWindow):
             return False
         intent = intents.match(text, self._context())
         return intent is not None and intent.kind in ("confirm", "cancel", "retry")
-
-    def _send(self, text: str, speaker: int | None = None) -> bool:
-        """音樂／影片在播時「關閉影片」「停止播放」「暫停一下」「繼續播放」：不經模型直接處理（快，小模型也不會判斷錯）。"""
-        mode = self.music.quick(text)
-        if mode is None:
-            return super()._send(text, speaker)
-        name = self.profiles.items[speaker]["name"].strip() if speaker is not None else ""
-        self.chat.add_user(text, name or None)
-        self.history.append({"role": "user", "content": f"{name}：{text}" if name else text})
-        self._reply(self.music.run({"mode": mode, "query": ""}), followup=False)
-        return True
 
     # 設定頁要跟著更新的時機（說「記住…」、使用者或聲紋改了）
     def _refresh_memory(self):

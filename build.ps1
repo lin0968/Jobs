@@ -28,7 +28,10 @@ $pyiArgs = @("-m", "PyInstaller", "--noconfirm", "--clean", "--onedir", "--windo
     # Claude API (optional model source): the SDK imports many of its own modules lazily; opentelemetry finds its
     # context through entry points (needs metadata). aiohttp is only for the cloud version - keep it out.
     "--hidden-import", "app.llm_api", "--collect-submodules", "anthropic", "--copy-metadata", "anthropic",
-    "--copy-metadata", "opentelemetry-api", "--exclude-module", "aiohttp")
+    "--copy-metadata", "opentelemetry-api", "--exclude-module", "aiohttp",
+    # Music/video search (app\media.py) imports yt-dlp lazily; its own PyInstaller hook collects the extractors.
+    # Without it the search falls back to reading the YouTube results page, so this only makes it more robust.
+    "--hidden-import", "yt_dlp")
 foreach ($m in $exclude) { $pyiArgs += @("--exclude-module", "PySide6.$m") }
 $pyiArgs += (Join-Path $root "main.py")
 
