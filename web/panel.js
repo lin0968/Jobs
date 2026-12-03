@@ -54,9 +54,19 @@
       <h3>一般</h3>
       <div class="pn-row"><span class="pn-lab">城市<small>查天氣時預設的地點</small></span><input class="cl-input short" data-key="city" data-kind="text" maxlength="20"></div>
       <div class="pn-row"><span class="pn-lab">待機秒數<small>多久沒有互動就回到待機畫面（10～3600）</small></span><input class="cl-input num" type="number" inputmode="numeric" min="10" max="3600" step="1" data-key="standby_after" data-kind="int"></div>
-      <div class="pn-row"><span class="pn-lab">追問等待秒數<small>回答完後等你繼續說的時間</small></span><input type="range" min="3" max="30" step="1" data-key="followup_seconds"><output data-for="followup_seconds"></output></div>
+      <div class="pn-row"><span class="pn-lab">喚醒後免喚醒時間<small>叫醒或回答完後，這段時間內不用再叫名字就能接著說；時間到要重新呼喚</small></span><input type="range" min="10" max="300" step="5" data-key="conversation_seconds"><output data-for="conversation_seconds"></output></div>
       <label class="pn-row"><span class="pn-lab">模擬裝置離線<small>測試「裝置無法連線」的畫面</small></span><input type="checkbox" class="pn-switch" data-key="sim_offline"></label>
       <label class="pn-row"><span class="pn-lab">全螢幕<small>網頁佔滿整個螢幕（按 Esc 離開）</small></span><input type="checkbox" class="pn-switch" data-key="fullscreen"></label>
+    </div>
+    <div class="pn-card">
+      <h3>音樂與影片</h3>
+      <p class="pn-note">說「播放周杰倫的晴天」「我想看五月天的 MV」就會播放；說「關閉影片」或按播放卡片右上角的 × 關掉。找不到或不能播放時會自動改用其他平台。</p>
+      <div class="pn-row"><span class="pn-lab">優先的影音平台<small>自動：在中國大陸用優酷，其他地方用 YouTube</small></span>
+        <select class="cl-input" data-key="video_platform"><option value="auto">自動</option><option value="youtube">YouTube</option><option value="bilibili">Bilibili（嗶哩嗶哩）</option><option value="youku">優酷</option></select></div>
+      <div class="pn-row"><span class="pn-lab">播放方式<small>只有聲音：切換 App、鎖定螢幕也會繼續播，鎖定畫面有控制鍵。自動：手機、平板只有聲音，電腦看影片</small></span>
+        <select class="cl-input" data-key="play_mode"><option value="auto">自動</option><option value="video">看影片</option><option value="audio">只有聲音</option></select></div>
+      <div class="pn-row"><span class="pn-lab">音量<small>這台裝置的朗讀、提示音、音樂和影片（iPhone／iPad 的音樂音量請用側邊按鍵）</small></span>
+        <input type="range" min="0" max="100" step="5" class="pn-volr" aria-label="音量"><output class="pn-volv"></output></div>
     </div>
     <div class="pn-card">
       <h3>引擎狀態</h3>
@@ -111,7 +121,7 @@
     <div class="pn-card">
       <h3>喇叭</h3>
       <div class="pn-row"><span class="pn-lab">輸出裝置<small id="dv-spknote"></small></span><select class="cl-input" id="dv-spk"></select></div>
-      <div class="pn-row"><span class="pn-lab">網頁音量<small>朗讀、提示音和音樂</small></span><span class="pn-val" id="dv-vol"></span>
+      <div class="pn-row"><span class="pn-lab">網頁音量<small>朗讀、提示音、音樂和影片（0～100%）</small></span><input type="range" min="0" max="100" step="5" class="pn-volr" aria-label="音量"><span class="pn-val" id="dv-vol"></span>
         <button class="cl-btn small" data-vol="down" aria-label="小聲一點">－</button><button class="cl-btn small" data-vol="up" aria-label="大聲一點">＋</button><button class="cl-btn small" data-vol="mute" id="dv-mute">靜音</button></div>
       <div class="pn-actions left"><button class="cl-btn" id="dv-test">喇叭測試</button><span class="pn-note">會播一段測試音</span></div>
     </div>
@@ -202,7 +212,7 @@
     const s = C.snap || {};
     if (key === 'speed') return `${(+v).toFixed(2)}×`;
     if (key === 'voice_threshold') return (+v).toFixed(2);
-    if (key === 'followup_seconds') return `${v} 秒`;
+    if (key === 'conversation_seconds') { const n = +v; return n >= 60 && n % 60 === 0 ? `${n / 60} 分鐘` : n > 60 ? `${Math.floor(n / 60)} 分 ${n % 60} 秒` : `${n} 秒`; }
     if (key === 'wake_sensitivity') { const n = (s.sensitivity_names || {})[String(v)]; return n ? `${v}・${n}` : String(v); }
     return String(v);
   }
@@ -546,7 +556,7 @@
     sel.value = cur;
     if (sel.value !== cur) sel.value = '';
   }
-  const MIC_TEXT = { idle: '還沒開啟（請按「開始使用」）', starting: '正在開啟……', on: '收音中', off: '已關閉（只用打字）', denied: '瀏覽器沒有允許',
+  const MIC_TEXT = { idle: '還沒開啟（請按「開始使用」）', starting: '正在開啟……', on: '已開啟', off: '已關閉（只用打字）', denied: '瀏覽器沒有允許',
     nodevice: '找不到麥克風', busy: '被其他程式占用', error: '無法使用', insecure: '需要 HTTPS', other: '另一個分頁正在收音', lost: '中斷了' };
   function renderDeviceState() {
     const m = C.mic;
@@ -610,6 +620,17 @@
     const b = e.target.closest('[data-vol]');
     if (b) C.setVolume(b.dataset.vol);
   });
+  // 音量滑桿（設定頁「音樂與影片」、裝置頁「喇叭」各一個）：拖動時直接套用，放開時顯示提示
+  function syncVolume() {
+    const v = C.volumeState;
+    root.querySelectorAll('.pn-volr').forEach((r) => { if (document.activeElement !== r) r.value = String(Math.round(v.vol * 100)); });
+    root.querySelectorAll('.pn-volv').forEach((o) => { o.textContent = v.muted ? '靜音' : `${Math.round(v.vol * 100)}%`; });
+  }
+  root.addEventListener('input', (e) => { if (e.target.classList.contains('pn-volr')) C.setVolume('set', +e.target.value, true); });
+  root.addEventListener('change', (e) => { if (e.target.classList.contains('pn-volr')) { C.setVolume('set', +e.target.value); syncVolume(); } });
+  C.on('volume', syncVolume);
+  C.on('panel', syncVolume);
+  syncVolume();
   q('#dv-test').addEventListener('click', () => {
     C.ensureAudio();
     if (!C.owner) C.toast('測試音會在「正在收音」的分頁播放。這個分頁沒有收音的話可能聽不到。', 4000);

@@ -60,10 +60,20 @@ CASES += [
     ("講個笑話給我聽", None, {}),
 ]
 
+# 附近美食：規則抓「附近＋吃的」，其他說法交給模型
+CASES += [
+    ("附近有什麼好吃的", "jobs_places", {}),
+    ("台中車站附近有沒有拉麵", "jobs_places", {"keyword": "拉麵", "place": "台中車站"}),
+    ("晚餐不知道要吃什麼，幫我找找看", "jobs_places", {}),
+    ("肚子好餓，想吃火鍋，有推薦的店嗎", "jobs_places", {}),
+    ("拉麵的湯頭怎麼熬比較好吃", None, {}),
+    ("你最喜歡吃什麼", None, {}),
+]
+
 # 規則（intents）的結果換成工具的說法，才能和模型的判斷放在一起比
 KIND_TOOL = {"weather": "jobs_weather", "alarm": "jobs_alarm", "alarm_need_time": "jobs_alarm", "device": "jobs_device",
              "all_off": "jobs_device", "device_status": "jobs_device", "nav": "jobs_navigate", "report": "jobs_report",
-             "report_need_topic": "jobs_report", "minutes": "jobs_minutes"}
+             "report_need_topic": "jobs_report", "minutes": "jobs_minutes", "places": "jobs_places"}
 DAY_NAME = {0: "今天", 1: "明天", 2: "後天", 3: "大後天"}
 
 
@@ -72,6 +82,8 @@ def from_rule(intent):
     args = {"page": a.get("page"), "day": DAY_NAME.get(a.get("day")), "kind": a.get("kind")}
     if intent.kind in ("device", "all_off"):
         args = {"device": "all" if intent.kind == "all_off" else a.get("kind"), "action": a.get("action", "off")}
+    if intent.kind == "places":
+        args = {"keyword": a.get("keyword", ""), "place": a.get("place") or ""}
     return KIND_TOOL.get(intent.kind, intent.kind), {k: v for k, v in args.items() if v is not None}, a
 
 

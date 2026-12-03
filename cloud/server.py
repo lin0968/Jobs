@@ -4,13 +4,15 @@ Session 的東西一律透過 QtBridge 交給 Qt 主執行緒處理；麥克風�
 """
 import asyncio
 import json
+import os
 import threading
 from functools import partial
 from pathlib import Path
 
 from aiohttp import WSMsgType, web
 
-from .accounts import AuthError
+from .accounts import GUEST_HOURS, GUEST_TURNS, AuthError, verify_google_token
+from . import media
 from .channel import Conn
 from .session import list_reports, report_file
 
@@ -24,6 +26,10 @@ class WebServer:
         self.host, self.port = host, port
         self.accounts, self.sessions, self.bridge, self.hub = accounts, sessions, bridge, hub
         self.web_dir = web_dir
+        # 登入方式（環境變數，見 README-cloud.md）：Google 登入的用戶端 ID（沒設定就不顯示 Google 按鈕）、免註冊體驗、手機必填
+        self.google_client_id = os.environ.get("LOCALCHAT_GOOGLE_CLIENT_ID", "").strip()
+        self.guest_enabled = os.environ.get("LOCALCHAT_GUEST", "1").strip().lower() not in ("0", "false", "no", "off")
+        self.phone_required = os.environ.get("LOCALCHAT_PHONE_REQUIRED", "0").strip().lower() in ("1", "true", "yes", "on")
         self.loop = None
         self.runner = None
         self.thread = None
@@ -60,12 +66,16 @@ class WebServer:
         r.add_post("/api/register", self.register)
         r.add_post("/api/login", self.login)
         r.add_post("/api/logout", self.logout)
+        r.add_get("/api/config", self.config)
+        r.add_post("/api/guest", self.guest)
+        r.add_post("/api/google", self.google)
         r.add_get("/api/me", self.me)
         r.add_get("/api/panel", self.panel)
         r.add_post("/api/panel", self.panel_post)
         r.add_get("/api/chatlog", self.chatlog)
         r.add_get("/api/reports", self.reports)
         r.add_get("/api/reports/{file}", self.report)
+        r.add_get("/api/media/{token}", self.media)      # 音樂／影片的音訊轉送（手機背景播放），見 media.py
         r.add_get("/ws", self.ws)
         r.add_static("/", self.web_dir, show_index=False)
         app.on_response_prepare.append(self._headers)
@@ -78,6 +88,7 @@ class WebServer:
             return
 
         async def shutdown():
+            await media.PROXY.close()
             if self.runner is not None:
                 await self.runner.cleanup()
         try:
@@ -137,12 +148,19 @@ class WebServer:
     # ── 帳號 ────────────────────────────────────────────────────────
     async def register(self, request):
         data = await self._json(request)
+        if data.get("agree") is not True:
+            return web.json_response({"error": "請先閱讀並勾選同意「隱私權與資料保密說明」。"}, status=400)
+        guest_id = self._guest_id(request)          # 體驗中按「註冊」：把訪客帳號轉成正式帳號（資料保留）
         loop = asyncio.get_running_loop()
         try:
-            uid, name = await loop.run_in_executor(None, self.accounts.register,
-                                                   str(data.get("username") or ""), str(data.get("password") or ""))
+            uid, name = await loop.run_in_executor(None, partial(
+                self.accounts.register, str(data.get("username") or ""), str(data.get("password") or ""),
+                str(data.get("email") or ""), str(data.get("phone") or ""), phone_required=self.phone_required,
+                guest_id=guest_id, client=self._client(request)))
         except AuthError as e:
-            return web.json_response({"error": str(e)}, status=e.status)
+            return self._auth_error(e)
+        if uid == guest_id:
+            self._renamed(uid, name)
         return self._logged_in(request, uid, name)
 
     async def login(self, request):
@@ -152,15 +170,81 @@ class WebServer:
             uid, name = await loop.run_in_executor(None, self.accounts.login, str(data.get("username") or ""),
                                                    str(data.get("password") or ""), self._client(request))
         except AuthError as e:
-            return web.json_response({"error": str(e)}, status=e.status)
+            return self._auth_error(e)
         return self._logged_in(request, uid, name)
 
-    def _logged_in(self, request, uid: int, name: str):
+    def _logged_in(self, request, uid: int, name: str, max_age: int = COOKIE_DAYS * 86400, **extra):
+        old = request.cookies.get(COOKIE)
+        if old:
+            self.accounts.logout(old)               # 換帳號或訪客轉正式帳號：舊的登入狀態作廢
         token = self.accounts.new_session(uid)
-        resp = web.json_response({"ok": True, "user": name})
-        resp.set_cookie(COOKIE, token, max_age=COOKIE_DAYS * 86400, httponly=True, samesite="Lax",
+        resp = web.json_response({"ok": True, "user": name, **extra})
+        resp.set_cookie(COOKIE, token, max_age=max_age, httponly=True, samesite="Lax",
                         secure=self._secure(request), path="/")
         return resp
+
+    @staticmethod
+    def _auth_error(e: AuthError):
+        return web.json_response({"error": str(e), **e.extra}, status=e.status)
+
+    def _guest_id(self, request) -> int | None:
+        user = self._user(request)
+        return user[0] if user is not None and self.accounts.is_guest(user[0]) else None
+
+    def _renamed(self, uid: int, name: str):
+        """訪客轉成正式帳號：開著的 Session 繼續用（對話、設定都在），只換名稱。"""
+        def apply():
+            s = self.sessions.peek(uid)
+            if s is not None:
+                s.account_name = name
+                s.channel.send_json({"t": "guest", "guest": False, "remaining": None})
+        self.bridge.submit(apply)
+
+    async def config(self, _request):
+        """登入頁要知道的設定（公開）：Google 登入的用戶端 ID（本來就是公開的值）、有沒有免註冊體驗、手機是否必填。"""
+        return web.json_response({"google_client_id": self.google_client_id, "guest": self.guest_enabled,
+                                  "guest_turns": GUEST_TURNS, "guest_hours": GUEST_HOURS,
+                                  "phone_required": self.phone_required})
+
+    async def guest(self, request):
+        """免註冊體驗：建立暫時的訪客帳號並登入（已經登入就沿用原本的帳號）。"""
+        if not self.guest_enabled:
+            return web.json_response({"error": "目前沒有開放免註冊體驗，請註冊帳號。"}, status=403)
+        user = self._user(request)
+        if user is not None:
+            return web.json_response({"ok": True, "user": user[1]})
+        loop = asyncio.get_running_loop()
+        try:
+            uid, name = await loop.run_in_executor(None, self.accounts.create_guest, self._client(request))
+        except AuthError as e:
+            return self._auth_error(e)
+        return self._logged_in(request, uid, name, max_age=GUEST_HOURS * 3600, guest=True)
+
+    async def google(self, request):
+        """Google 登入：網頁拿到的 ID token 交給 Google 的 tokeninfo 確認，通過後建立或連結帳號。"""
+        if not self.google_client_id:
+            return web.json_response({"error": "這個網站沒有設定 Google 登入。"}, status=404)
+        data = await self._json(request)
+        client = self._client(request)
+        try:
+            self.accounts.check_rate(client)
+            claims = await verify_google_token(str(data.get("credential") or ""), self.google_client_id)
+        except AuthError as e:
+            if e.status == 401:
+                self.accounts.record_fail(client)
+            return self._auth_error(e)
+        password = data.get("password")
+        guest_id = self._guest_id(request)
+        loop = asyncio.get_running_loop()
+        try:
+            uid, name, created = await loop.run_in_executor(None, partial(
+                self.accounts.google_login, claims["sub"], claims["email"], claims["name"],
+                password=str(password) if password else None, client=client, guest_id=guest_id))
+        except AuthError as e:
+            return self._auth_error(e)
+        if uid == guest_id:
+            self._renamed(uid, name)
+        return self._logged_in(request, uid, name, created=created)
 
     async def logout(self, request):
         token = request.cookies.get(COOKIE)
@@ -168,6 +252,7 @@ class WebServer:
         self.accounts.logout(token)
         if user is not None:
             uid = user[0]
+            self.accounts.expire_guest(uid)         # 訪客登出後就回不來了（沒有密碼）：下一輪清理就刪掉
 
             def bye():
                 s = self.sessions.peek(uid)
@@ -182,7 +267,8 @@ class WebServer:
         user = self._user(request)
         if user is None:
             return web.json_response({"error": "請先登入。"}, status=401)
-        return web.json_response({"user": user[1]})
+        # {"user", "guest", "email", "google"}；訪客另外有 remaining（還可以對話幾次）、turns、expires
+        return web.json_response(self.accounts.info(user[0]) or {"user": user[1], "guest": False})
 
     # ── 設定頁、對話紀錄、報告 ──────────────────────────────────────────
     async def panel(self, request):
@@ -216,6 +302,13 @@ class WebServer:
             from urllib.parse import quote
             resp.headers["Content-Disposition"] = f"attachment; filename*=UTF-8''{quote(path.name)}"
         return resp
+
+    async def media(self, request):
+        """只有播放時登記這個代碼的帳號能用（代碼 6 小時後失效）。"""
+        user = self._user(request)
+        if user is None:
+            return web.json_response({"error": "請先登入。"}, status=401)
+        return await media.PROXY.handle(request, user[0])
 
     # ── WebSocket ───────────────────────────────────────────────────
     async def ws(self, request):

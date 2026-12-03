@@ -4,7 +4,7 @@
 那個視窗平常隱藏，按畫面右上的齒輪才出現，當作「設定與對話紀錄」視窗。
 
 一句話的處理順序（見 intents.py）：
-  畫面情境（確認／失敗／響鈴）→ 介面操作 → 家電 → 鬧鐘提醒 → 天氣 → 報告／會議紀錄 → 換頁
+  畫面情境（確認／失敗／響鈴）→ 介面操作 → 家電 → 鬧鐘提醒 → 附近美食 → 天氣 → 報告／會議紀錄 → 換頁
   → 都不是：交給模型（先判斷要不要用工具：JOBS 內建工具、播放音樂等技能），再不是就一般聊天。
 """
 import ctypes
@@ -25,7 +25,7 @@ import config
 from ..paths import DATA, ROOT
 from ..wake import WakeWorker, split_words
 from ..window import MainWindow
-from . import intents, timeparse, weather
+from . import intents, places, timeparse, weather
 from .alarms import Alarms
 from .browser import open_ui
 from .home import DeviceError, Home
@@ -35,10 +35,26 @@ from .server import Server
 from .tools import TOOLS
 
 FUNCTION_PAGES = ("monitor", "drive", "docs", "butler")
-RESULT_KINDS = ("info", "done", "device")
+RESULT_KINDS = ("info", "done", "device", "list")
+LIST_SECONDS = 300              # 清單（附近美食）沒人理多久後自動收掉
 CONFIRM_SECONDS = 15
+WINDOW_RANGE = (10, 300)        # 喚醒後免喚醒時間（秒）可設定的範圍
+WINDOW_MIN_LEFT = 1.5           # 免喚醒時間只剩這麼一點：不再接著聽，直接結束這次對話
 # whisper 對雜音常「聽出」這些片尾字幕，當作沒說話
-HALLUCINATIONS = re.compile(r"(謝謝觀看|謝謝收看|請不吝點贊|訂閱|字幕由|字幕提供|Amara|明鏡與點點)")
+HALLUCINATIONS = re.compile(r"(謝謝觀看|謝謝收看|請不吝點贊|訂閱|字幕由|字幕提供|字幕製作|Zither Harp|Amara|明鏡與點點)")
+NOISE_TAGS = re.compile(r"[（(\[【][^）)\]】]*[）)\]】]")       # 「（音樂）」「[掌聲]」這類標註
+FILLERS = re.compile(r"^[嗯啊喔哦呃欸誒哈唉咦嘿呵噢恩]+$")          # 只有語助詞
+
+
+def _unclear(text: str) -> bool:
+    """聽不出內容：空白、雜音被聽成片尾字幕、只有標點或「（音樂）」這類標註。"""
+    rest = NOISE_TAGS.sub("", text or "").strip()
+    return not rest or bool(HALLUCINATIONS.search(rest)) or not re.search(r"[\w一-鿿]", rest)
+
+
+def _filler(text: str) -> bool:
+    """只有「嗯」「啊」這類語助詞（跟續聆聽時多半是旁邊的人或電視的聲音）。"""
+    return bool(FILLERS.match(re.sub(r"[\W_]+", "", text or "")))
 
 
 def _battery():
@@ -57,13 +73,17 @@ def _online() -> bool:
     return bool(ctypes.windll.wininet.InternetGetConnectedState(ctypes.byref(flags), 0))
 
 
-def _volume_key(direction: str):
-    """用 Windows 的音量鍵調整系統音量（每按一次約 2%）。"""
-    key = {"up": 0xAF, "down": 0xAE, "mute": 0xAD, "unmute": 0xAD}[direction]
-    times = 5 if direction in ("up", "down") else 1
-    for _ in range(times):
-        ctypes.windll.user32.keybd_event(key, 0, 0, 0)
-        ctypes.windll.user32.keybd_event(key, 0, 2, 0)
+def _volume_key(direction: str, level: int | None = None):
+    """用 Windows 的音量鍵調整系統音量（每按一次約 2%）。set：先按到 0 再往上按到 level%。"""
+    if direction == "set":
+        presses = [(0xAE, 50), (0xAF, round(max(0, min(100, level or 0)) / 2))]
+    else:
+        key = {"up": 0xAF, "down": 0xAE, "mute": 0xAD, "unmute": 0xAD}[direction]
+        presses = [(key, 5 if direction in ("up", "down") else 1)]
+    for key, times in presses:
+        for _ in range(times):
+            ctypes.windll.user32.keybd_event(key, 0, 0, 0)
+            ctypes.windll.user32.keybd_event(key, 0, 2, 0)
 
 
 class JobsWindow(MainWindow):
@@ -74,6 +94,8 @@ class JobsWindow(MainWindow):
         self.server = None
         self.page, self.prev_page, self.overlay = "standby", "home", None
         self.session = False            # 一次對話進行中（聽、想、回答、跟續對話）
+        self.window_until = 0.0         # 免喚醒時間到什麼時候（time.monotonic()）：喚醒、點球、回答完都重新計算
+        self.followup_listen = False    # 現在是不用喚醒詞的跟續聆聽（聽到雜音不回話，用剩下的時間繼續聽）
         self.awaiting = None            # "confirm"／"error"／"ring"
         self.pending = None
         self.handoff_bubble = None
@@ -143,8 +165,14 @@ class JobsWindow(MainWindow):
         # 語音辨識都帶入喚醒詞，跟續對話中先叫名字時才不會聽錯
         return self.whisper.transcribe(wav, hint, "、".join(self._wake_words()))
 
-    def _set_volume(self, direction: str):
-        _volume_key(direction)
+    def _set_volume(self, direction: str, level: int | None = None):
+        _volume_key(direction, level)
+
+    def _locate(self, done):
+        """「附近」要用的位置：呼叫 done(位置, 說明)。位置是 {"lat", "lon", "acc"}，None＝不知道（改用設定的城市找），
+        說明＝為什麼不知道（會唸給使用者聽，空字串用預設說法）。桌面版試 Windows 定位服務（筆電通常有），
+        雲端版向瀏覽器要（cloud/session.py）。"""
+        self._run(places.windows_location, lambda loc: done(loc, ""), lambda _m: done(None, ""))
 
     def _open_settings(self, on: bool = True):
         if on:
@@ -288,7 +316,36 @@ class JobsWindow(MainWindow):
         self.session = True
         self.partial_seq += 1
         super()._on_woke(slot, key, score)
+        # 喚醒後偵測執行緒已自己進入聽指令：把「幾秒內沒開口就放棄」改成免喚醒時間
+        self.wake.command_wait = self._start_window(followup=False)
         self._show({"kind": "listening", "text": ""})
+
+    def _window_seconds(self) -> float:
+        lo, hi = WINDOW_RANGE
+        return float(min(hi, max(lo, int(self.settings["conversation_seconds"]))))
+
+    def _start_window(self, followup: bool) -> float:
+        """從現在起重新計算免喚醒時間，回傳秒數。followup：這次是回答完後不用喚醒詞的跟續聆聽。"""
+        self.followup_listen = followup
+        seconds = self._window_seconds()
+        self.window_until = time.monotonic() + seconds
+        return seconds
+
+    def _resume_window(self):
+        """跟續聆聽時聽到的是雜音：不回話、不延長，用這段免喚醒時間剩下的秒數繼續聽。"""
+        if not self.session or self.listening:
+            return
+        left = self.window_until - time.monotonic()
+        if left < WINDOW_MIN_LEFT:
+            return self._end_session()
+        self._wake_setup()
+        if not self.mic.active:
+            return self._end_session()
+        self.partial_seq += 1
+        self._show({"kind": "followup"})
+        self.listening = True
+        self.wake.set_mode(WakeWorker.COMMAND, wait=left)
+        self._push()
 
     def _listen_now(self):
         """不用喚醒詞，直接開始聽（點畫面上的球、空白鍵）。"""
@@ -305,7 +362,7 @@ class JobsWindow(MainWindow):
         self._duck_music()
         self._chime()
         self.listening = True
-        self.wake.set_mode(WakeWorker.COMMAND, wait=float(self.settings["followup_seconds"]))
+        self.wake.set_mode(WakeWorker.COMMAND, wait=self._start_window(followup=False))
         self._show({"kind": "listening", "text": ""})
 
     def _on_speech(self):
@@ -344,15 +401,18 @@ class JobsWindow(MainWindow):
 
     def _end_session(self):
         self.session = False
+        self.followup_listen, self.window_until = False, 0.0     # 之後要再說喚醒詞才會聽
         self.followup_timer.stop()
         if self.listening:
             self.listening = False
             self.talk.set_recording(False)
         kind = (self.overlay or {}).get("kind")
-        keep = kind in ("progress", "ring") or (kind == "task" and self.task is not None) \
+        keep = kind in ("progress", "ring", "list") or (kind == "task" and self.task is not None) \
             or self.awaiting in ("confirm", "error")
         if not keep:
             self.overlay = None
+        elif kind == "list":
+            self.overlay = {**self.overlay, "follow": False}     # 清單留著（點一下或 Esc 關閉），拿掉「可以繼續說」
         self._wake_setup()          # 不用喚醒詞時就把麥克風關掉
         self._push()
 
@@ -378,10 +438,12 @@ class JobsWindow(MainWindow):
         self.transcribing = False
         self._update_status()
         text = (text or "").strip()
-        if not text or HALLUCINATIONS.search(text) or not re.search(r"[\w一-鿿]", text):
+        if _unclear(text) or (self.followup_listen and _filler(text)):
             if self.awaiting in ("confirm", "error"):
                 return
-            self._reply("抱歉，我沒聽清楚，可以再說一次嗎？")
+            if self.followup_listen:
+                return self._resume_window()     # 沒叫我、也聽不出內容：多半是雜音，不回話
+            self._reply("抱歉，我沒聽清楚，可以再說一次嗎？")      # 剛叫醒（或點球）時才問
             return
         command = self._strip_wake(text)
         if not re.search(r"[\w一-鿿]", command):
@@ -396,8 +458,12 @@ class JobsWindow(MainWindow):
             return self._end_session()
         self._chime()
         self.listening = True
-        self.wake.set_mode(WakeWorker.COMMAND, wait=float(self.settings["followup_seconds"]))
+        self.wake.set_mode(WakeWorker.COMMAND, wait=self._start_window(followup=False))
         self._show({"kind": "listening", "text": ""})
+
+    def _talk_down(self):
+        self.followup_listen = False        # 設定視窗的按住說話：明確在跟我說
+        super()._talk_down()
 
     def _send_typed(self):
         text = self.input.text().strip()
@@ -433,8 +499,8 @@ class JobsWindow(MainWindow):
             else:
                 self._reply("我還在處理上一件事，請稍等一下。")
 
-    def _reply(self, text: str, overlay=None, followup: bool = True):
-        """腳本回覆：寫進對話紀錄、顯示畫面、朗讀，說完後進入跟續對話。"""
+    def _reply(self, text: str, overlay=None, followup: bool = True, spoken: str | None = None):
+        """腳本回覆：寫進對話紀錄、顯示畫面、朗讀，說完後進入跟續對話。spoken：朗讀的內容和寫進紀錄的不同時（例如清單只唸前幾家）。"""
         if self.handoff_bubble is not None:
             self.handoff_bubble.set_text(text)
             self.handoff_bubble = None
@@ -444,7 +510,7 @@ class JobsWindow(MainWindow):
         self._show(overlay or {"kind": "answer", "text": text})
         self.allow_followup = followup
         if self.speak.isChecked() and self.tts_state == "就緒":
-            self.tts.say(text)
+            self.tts.say(spoken or text)
         self._after_reply()
 
     def _after_reply(self):
@@ -455,11 +521,13 @@ class JobsWindow(MainWindow):
             self.followup_timer.start(hold)
 
     def _maybe_followup(self):
-        """說完了：進入「我在這裡，可以繼續說」（UI-11），不用喚醒詞就能接著說。"""
+        """說完了：進入「我在這裡，可以繼續說」（UI-11），免喚醒時間（預設 60 秒）內不用喚醒詞就能接著說。
+        時間從說完的這一刻重新計算；時間到還沒說出指令就結束這次對話，之後要再叫名字。"""
         if not self.session:
             return
         busy = (self.listening or self.transcribing or self.chat_worker is not None or self.player.playing
-                or not self.tts.jobs.empty() or self.ringing is not None)
+                or not self.tts.jobs.empty() or self.ringing is not None
+                or getattr(self, "places_busy", False))     # 還在找附近的店（模型交給工具後，對話先結束了）
         if busy:
             self.followup_timer.start(400)
             return
@@ -470,11 +538,15 @@ class JobsWindow(MainWindow):
         if not self.mic.active:
             self._end_session()
             return
-        if self.awaiting not in ("confirm", "error"):
-            self._show({"kind": "followup"})
+        if self.awaiting in ("confirm", "error"):
+            self.followup_listen = False
+            wait = CONFIRM_SECONDS              # 確認／失敗畫面有自己的逾時
+        else:
+            # 清單（附近美食）留在畫面上讓使用者看、點，只加上「可以繼續說」的提示
+            self._show({**self.overlay, "follow": True} if (self.overlay or {}).get("kind") == "list" else {"kind": "followup"})
+            wait = self._start_window(followup=True)
         self.listening = True
-        self.wake.set_mode(WakeWorker.COMMAND, wait=float(
-            CONFIRM_SECONDS if self.awaiting in ("confirm", "error") else self.settings["followup_seconds"]))
+        self.wake.set_mode(WakeWorker.COMMAND, wait=float(wait))
         self._push()
 
     # ── 模型的回覆 ──────────────────────────────────────────────────
@@ -596,9 +668,10 @@ class JobsWindow(MainWindow):
             self._open_settings(a["open"])
             return self._end_session()
         if k == "volume":
-            self._set_volume(a["dir"])
+            self._set_volume(a["dir"], a.get("level"))
             return self._reply({"up": "好的，大聲一點了。", "down": "好的，小聲一點了。", "mute": "已經靜音了。",
-                                "unmute": "聲音已經打開了。"}[a["dir"]], followup=False)
+                                "unmute": "聲音已經打開了。"}.get(a["dir"]) or f"好的，音量調到 {a.get('level')}%。",
+                               followup=False)
         if k == "stop_speaking":
             self._stop_speaking()
             return self._end_session()
@@ -623,6 +696,8 @@ class JobsWindow(MainWindow):
             return self._cancel_alarms()
         if k == "alarm_list":
             return self._list_alarms()
+        if k == "places":
+            return self._places(a.get("keyword") or "", a.get("place"))
         if k == "weather":
             return self._weather(a.get("place") or self.settings["city"], a.get("day", 0))
         if k == "report":
@@ -782,6 +857,57 @@ class JobsWindow(MainWindow):
             self._log(f"天氣查詢失敗：{message}")
         self._run(weather.report, ok, failed, place, day)
 
+    # 附近美食
+    def _places(self, keyword: str, place: str | None):
+        self.followup_timer.stop()
+        self.tool_title = "正在找附近的店家"
+        self._show({"kind": "thinking", "text": (self.overlay or {}).get("text", "")})
+        self.tool_timer.start(800)
+        self.places_seq = seq = getattr(self, "places_seq", 0) + 1
+        self.places_busy = True
+
+        def search(loc, note=""):
+            if seq == self.places_seq:          # 等位置的時候又問了一次：只做新的那次
+                self._run(places.find, lambda r: ok(r, note), failed, keyword, place, loc, self.settings["city"])
+
+        def ok(r, note):
+            if seq != self.places_seq:
+                return
+            self.places_busy = False
+            self.tool_timer.stop()
+            out = places.present(r, note)
+            self._reply(out["text"], out["overlay"], spoken=out["spoken"])
+            if out["overlay"]["kind"] == "list":
+                self._list_timer().start(LIST_SECONDS * 1000)
+
+        def failed(message):
+            if seq != self.places_seq:
+                return
+            self.places_busy = False
+            self.tool_timer.stop()
+            self._log(f"附近美食查詢失敗：{message}")
+            if message.startswith("找不到"):
+                return self._reply(f"{message}，可以換個說法再試一次。")
+            self._fail("暫時查不到店家", "要再試一次嗎？", lambda: self._places(keyword, place), art="dish")
+        if place:
+            search(None)
+        else:
+            self._locate(search)
+
+    def _list_timer(self):
+        if not hasattr(self, "list_timer"):
+            self.list_timer = QTimer(self, singleShot=True)
+            self.list_timer.timeout.connect(self._list_expire)
+        return self.list_timer
+
+    def _list_expire(self):
+        if (self.overlay or {}).get("kind") != "list":
+            return
+        if self.session:
+            self.list_timer.start(60_000)       # 還在對話中：晚點再收
+        else:
+            self._show(None)
+
     # 研究報告、會議紀錄
     def _task_signals(self, task, done_title: str, icon: str):
         task.progress.connect(self._on_task_progress)
@@ -881,6 +1007,12 @@ class JobsWindow(MainWindow):
             if (self.overlay or {}).get("kind") == "progress":
                 self._show(None)        # 報告在背景繼續做
             elif self.awaiting is None:
+                if (self.overlay or {}).get("kind") == "list":
+                    self.overlay = None         # 清單在對話結束後也會留著，關閉要另外清掉
+                if getattr(self, "places_busy", False):
+                    self.places_seq += 1        # 還在找附近的店：關掉就不要再跳出清單
+                    self.places_busy = False
+                    self.tool_timer.stop()
                 self._stop_speaking()
                 self._end_session()
         elif action == "talk":
@@ -909,12 +1041,13 @@ class JobsWindow(MainWindow):
         row.addStretch(1)
         box.append(row)
         row = QHBoxLayout()
-        row.addWidget(QLabel("回答完後可以直接接著說的秒數"))
-        self.followup_spin = QSpinBox()
-        self.followup_spin.setRange(3, 30)
-        self.followup_spin.setValue(int(self.settings["followup_seconds"]))
-        self.followup_spin.valueChanged.connect(lambda v: self.settings.__setitem__("followup_seconds", v))
-        row.addWidget(self.followup_spin)
+        row.addWidget(QLabel("喚醒後免喚醒時間（秒）"))
+        self.window_spin = QSpinBox()
+        self.window_spin.setRange(*WINDOW_RANGE)
+        self.window_spin.setValue(int(self._window_seconds()))
+        self.window_spin.setToolTip("叫醒我或我回答完後，這段時間內不用再叫名字就能接著說；時間到要重新呼喚。")
+        self.window_spin.valueChanged.connect(lambda v: self.settings.__setitem__("conversation_seconds", v))
+        row.addWidget(self.window_spin)
         row.addStretch(1)
         box.append(row)
         self.full_check = QCheckBox("全螢幕顯示（下次開啟生效；按 Alt+F4 關閉）")
@@ -935,7 +1068,8 @@ class JobsWindow(MainWindow):
         row.addWidget(quit_btn)
         row.addStretch(1)
         box.append(row)
-        box.append(self._hint("家電是模擬的，沒有連接實體設備。天氣資料來自 Open-Meteo，會送出城市的座標。"))
+        box.append(self._hint("家電是模擬的，沒有連接實體設備。天氣資料來自 Open-Meteo，會送出城市的座標。"
+                              "附近美食來自 OpenStreetMap，會送出搜尋位置的座標（有開 Windows 定位就用目前位置，沒有就用上面的城市）。"))
         for i, item in enumerate(box):
             if isinstance(item, QHBoxLayout):
                 lay.insertLayout(at + i, item)

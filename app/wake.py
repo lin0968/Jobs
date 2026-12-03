@@ -31,7 +31,8 @@ PHASE_SHIFT = 0.8           # 第二條偵測串流錯開的秒數（模型的�
 DEDUPE_SECONDS = 1.5        # 一條串流聽到喚醒詞後，這段時間內另一條再聽到視為同一句
 _NUDGE = object()           # 放進佇列只為了叫醒背景執行緒
 COMMAND_WAIT = 5.0          # 喚醒後幾秒內沒開口就回到待命
-COMMAND_MAX = 15.0          # 一句指令最長幾秒
+COMMAND_MAX = 15.0          # 一句指令最長幾秒（從開口算起）
+COMMAND_PREROLL = 1.0       # 還沒開口時只保留最近幾秒的聲音（語音偵測確認開口會晚一點，句首才不會被切掉）
 
 
 def wake_dir() -> Path:
@@ -266,10 +267,10 @@ class WakeWorker(QThread):
             return
         self.ready.emit()
         mode, streams, ring, ring_len = self.IDLE, [], deque(), 0
-        command, heard, started, quiet_until, next_partial = [], 0, False, 0, 0
+        command, heard, started, begin, quiet_until, next_partial = [], 0, False, 0, 0, 0
 
         def enter(new):
-            nonlocal mode, streams, ring_len, command, heard, started, quiet_until, next_partial
+            nonlocal mode, streams, ring_len, command, heard, started, begin, quiet_until, next_partial
             mode = self.mode = new
             if self._want is None:
                 self.target = new
@@ -315,11 +316,11 @@ class WakeWorker(QThread):
                 while not self.vad.empty():
                     self.vad.pop()
                 speaking = self.vad.is_speech_detected()
-                if heard > COMMAND_MAX * RATE or (started and not speaking):     # 說完了（或說太久）
+                if started and (not speaking or heard - begin > COMMAND_MAX * RATE):     # 說完了（或說太久）
                     self.command.emit(np.concatenate(command))
                     enter(self.LISTEN)
                 elif speaking and not started:
-                    started = True
+                    started, begin = True, heard
                     next_partial = heard + RATE
                     self.speech.emit()
                 elif speaking and self.partials and heard >= next_partial:
@@ -328,6 +329,10 @@ class WakeWorker(QThread):
                 elif not started and heard > self.command_wait * RATE:
                     self.no_command.emit()
                     enter(self.LISTEN)
+                elif not started:
+                    # 還沒開口：丟掉較早的靜音（免喚醒時間可以等很久，不能把整段靜音當成一句話送去辨識）
+                    while len(command) > 1 and sum(map(len, command[1:])) >= COMMAND_PREROLL * RATE:
+                        command.pop(0)
                 continue
 
             # 聆聽／錄聲紋：送進關鍵詞偵測

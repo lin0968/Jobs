@@ -110,6 +110,13 @@ const ICONS = {
     <path d="M26 51 a6 6 0 0 0 12 0" fill="#c98a12"/></svg>`,
   light: `<svg viewBox="0 0 40 40"><path d="M20 4 a11 11 0 0 1 7 19.5 V29 H13 V23.5 A11 11 0 0 1 20 4 Z" fill="#ffe7a0" stroke="#3f74c4" stroke-width="3"/><path d="M14 33 H26 M16 37 H24" stroke="#3f74c4" stroke-width="3" stroke-linecap="round"/></svg>`,
   tv: `<svg viewBox="0 0 40 40"><rect x="4" y="7" width="32" height="22" rx="3" fill="#cfe1f8" stroke="#3f74c4" stroke-width="3"/><path d="M14 35 H26 M20 29 V35" stroke="#3f74c4" stroke-width="3" stroke-linecap="round"/></svg>`,
+  // 附近美食：冒著熱氣的碗和筷子（清單標題、查詢失敗畫面）
+  dish: `<svg viewBox="0 0 220 150"><defs><linearGradient id="dsg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffffff"/><stop offset="1" stop-color="#d9e5f6"/></linearGradient></defs>
+    <g fill="none" stroke="#9fb6d8" stroke-width="6" stroke-linecap="round"><path d="M72 52 c-10-10 10-18 0-32"/><path d="M100 48 c-10-10 10-18 0-32"/></g>
+    <g stroke="#c98a12" stroke-width="7" stroke-linecap="round"><path d="M176 10 L118 66"/><path d="M196 22 L130 70"/></g>
+    <path d="M26 70 H194 a84 64 0 0 1 -168 0 Z" fill="url(#dsg)" stroke="#3f74c4" stroke-width="6" stroke-linejoin="round"/>
+    <path d="M52 92 H168" stroke="#f5a623" stroke-width="6" stroke-linecap="round" opacity=".8"/>
+    <path d="M84 142 H136" stroke="#3f74c4" stroke-width="7" stroke-linecap="round"/></svg>`,
 };
 
 // 天氣代碼對應的圖示名稱（後端會直接給 icon 名稱，這裡只做保險）

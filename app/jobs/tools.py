@@ -101,4 +101,16 @@ TOOLS = [
          "使用者要你整理會議紀錄、會議重點時使用。",
          {"type": "object", "additionalProperties": False, "properties": {}},
          lambda a: Intent("minutes")),
+    Tool("jobs_places", "附近美食", "查使用者附近（或某個地點附近）真實存在的餐廳、小吃、咖啡廳，在畫面上列出店名與距離。",
+         ["附近", "周邊", "美食", "餐廳", "好吃", "吃的", "吃什麼", "小吃", "咖啡", "早餐", "午餐", "晚餐", "宵夜", "消夜",
+          "拉麵", "火鍋", "餓", "吃飯"],
+         "使用者想找可以去吃的店家時使用，例如「附近有什麼好吃的」「晚餐不知道吃什麼，幫我找找」「台中車站附近有沒有拉麵」。"
+         "這是要你現在去查店家，request 填 true。\n"
+         "keyword 填想吃的種類（例如 拉麵、咖啡、早餐、火鍋、宵夜；沒指定就空字串），"
+         "place 填地點（例如 台中車站；沒說地點、或說「附近」「這裡」「我家附近」就空字串）。\n"
+         "不要用在：問某道菜怎麼做、熱量、由來，或只是聊到吃的。",
+         {"type": "object", "additionalProperties": False, "required": ["keyword", "place"],
+          "properties": {"keyword": {"type": "string"}, "place": {"type": "string"}}},
+         lambda a: Intent("places", {"keyword": str(a.get("keyword") or "").strip(),
+                                     "place": str(a.get("place") or "").strip() or None})),
 ]

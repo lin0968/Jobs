@@ -17,7 +17,7 @@ def main(argv=None) -> int:
     p.add_argument("--whisper", type=int, default=2, help="語音辨識伺服器數量")
     p.add_argument("--tts", type=int, default=3, help="朗讀合成器數量")
     p.add_argument("--backend", default="auto", choices=["auto", "cuda", "vulkan", "cpu"])
-    p.add_argument("--model", default=None, choices=["4b", "0.8b"])
+    p.add_argument("--model", default=None, choices=["0.8b", "2b", "4b"])
     args = p.parse_args(argv)
 
     os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")      # 伺服器沒有螢幕：Session 的視窗都不顯示
@@ -47,8 +47,8 @@ def main(argv=None) -> int:
     hub = EngineHub(parallel=args.parallel, whisper=args.whisper, tts=args.tts, backend=args.backend)
     hub.start()
     bridge = QtBridge()
-    sessions = Sessions(hub, DATA / "accounts")
     accounts = Accounts(DATA / "accounts.db")
+    sessions = Sessions(hub, DATA / "accounts", accounts)      # accounts：訪客的對話次數、清除過期的訪客帳號
     server = WebServer(args.host, args.port, accounts, sessions, bridge, hub, ROOT / "web")
     server.start()
     print(f"小賈維斯雲端版已啟動：http://{args.host}:{args.port}/（模型載入中，/healthz 可查狀態）", flush=True)

@@ -107,7 +107,8 @@ bash cloud/start.sh
 ### 10. 開始使用
 
 1. 用 Chrome、Edge 或 Safari 打開上面的網址（手機也可以）。
-2. 第一次使用先**註冊帳號**（帳號 2～32 個字，可以用中英文、數字、底線、減號；密碼至少 6 個字），之後用同一組帳密登入。
+2. 第一次使用先**註冊帳號**（帳號 2～32 個字，可以用中英文、數字、底線、減號；Email 必填、手機選填；密碼至少 6 個字；要勾選同意「隱私權與資料保密說明」），之後用帳號名稱或 Email 加密碼登入。
+   也可以按「**免註冊體驗**」先試 3 次對話，或設定好 Google 登入後按「使用 Google 帳戶登入」（見下面「登入方式」）。
 3. 點「**開始使用**」，瀏覽器詢問能不能使用麥克風時按「**允許**」。
 4. 之後就可以用說的或打字跟小賈維斯對話；喚醒詞、聲紋、城市等可以在設定頁調整。
 
@@ -122,9 +123,32 @@ cd /workspace/localchat
 bash cloud/start.sh
 ```
 
-- 伺服器**不會**隨 pod 開機自動啟動，每次開機都要執行一次 `start.sh`。
+- 伺服器**不會**隨 pod 開機自動啟動，每次開機都要執行一次 `start.sh`——除非照下面「開機自動啟動」設定過。
 - pod 重新開機後第一次啟動，會自動補裝幾個系統程式庫（約 1 分鐘），這是正常的。
+
+### 開機自動啟動（設定一次，之後按 Start 就好）
+
+把 pod 的 **Container Start Command**（Edit Pod 裡的啟動指令；用 API 時是 `args`）設成：
+
+```json
+{"cmd": ["bash", "-c", "if [ -f /workspace/localchat/cloud/boot.sh ]; then cp /workspace/localchat/cloud/boot.sh /post_start.sh && chmod +x /post_start.sh; fi; exec /start.sh"]}
+```
+
+開機時它把 `cloud/boot.sh` 交給 RunPod 原本的開機程序（`/start.sh` 開好 SSH、JupyterLab 後會執行 `/post_start.sh`），
+`boot.sh` 再在背景執行 `cloud/start.sh`，輸出寫在 `/workspace/start.out`。按 Start 後約 2～3 分鐘，
+同一個網址（pod ID 不變）就能用了；`/workspace` 上還沒有程式時，pod 照原本的方式開機，不會開不了。
+這台電腦的 `RunPodManager\tools\deploy_localchat.py persist <pod_id>` 會一次加好 `/workspace` 硬碟與這個啟動指令。
 - 如果這次分到的 GPU 型號跟安裝時不同，`start.sh` 會請你先執行 `bash cloud/setup.sh`（自動重新編譯，約 20 分鐘）。
+  想避免這件事，安裝時改用 `CUDA_ARCH='80;86;89' BUILD_DIR=/root/localchat-build bash cloud/setup.sh`：
+  引擎一次編好 A100（8.0）、A40／A6000／3090（8.6）、L4／4090／L40S（8.9）三代，更新的卡（H100、5090 等）由驅動程式即時轉譯
+  （第一次啟動會慢幾分鐘），換卡不用重新編譯。`BUILD_DIR` 把編譯暫存放在容器磁碟，在 Network Volume 上編譯比較慢。
+
+### 用 Network Volume 時換 GPU（升級、降級或原本的卡被租走）
+
+RunPod 內建的「Migrate」只能換到**同型號**的 GPU，而且 pod ID 和網址都會變。用 Network Volume 的話可以自己換：
+在**同一個資料中心**部署新的 pod、掛上同一個 Volume（設定同第 3 步，啟動指令同上），不用重新安裝；
+開機後 2～3 分鐘服務就起來，網址是新 pod 的網址。舊的 pod 確認不用後再 Terminate（Volume 不會被刪除）。
+這台電腦的指令：`deploy_localchat.py create --gpu "<GPU 型號>" --dc <資料中心> --volume <Volume ID> --max-cost <每小時上限>`。
 
 ## 更新程式
 
@@ -185,9 +209,53 @@ nvidia-smi                                       # 顯示卡使用狀況
 | `setup.sh` 失敗 | 看畫面最後的錯誤與 `/workspace/localchat-data/setup.log`。網路問題再執行一次即可。「系統太舊」→ 改用 Ubuntu 22.04 以上的 PyTorch 範本；「找不到 nvcc」→ 改用 RunPod 官方 PyTorch 範本（內含 CUDA 開發工具）。 |
 | 磁碟空間不夠 | Volume 至少要 40 GB。可以刪掉編譯暫存 `rm -rf /workspace/localchat-build`（約 2～3 GB；之後如需重新編譯會自動重新下載原始碼）。 |
 
+## 登入方式：註冊、免註冊體驗、Google 登入
+
+登入頁（`/login.html`）有三種方式，另外有「操作預覽」（`/preview.html`，不用登入就能看主要畫面）。
+
+- **註冊**：帳號名稱、Email（必填，不分大小寫不能重複，可以用來登入）、手機號碼（選填；台灣手機 09 開頭 10 碼，其他國家加國碼，統一存成 +886… 格式）、密碼兩次。
+  要勾選同意「隱私權與資料保密說明」（登入頁裡的完整說明）。系統不寄驗證信，所以 Email 沒有驗證過。
+- **免註冊體驗**：按一下就建立暫時的訪客帳號，可以對話 **3 次**（語音或打字都算一次；回答「好／取消」這類確認不算），
+  用完後小賈維斯會請他註冊。體驗中按「註冊」會把訪客帳號直接轉成正式帳號，設定與對話都保留。
+  訪客帳號 **24 小時後**（或登出後）連同資料夾自動刪除；同一個 IP 每小時最多建立 3 個，全站每小時最多 30 個。
+- **Google 登入**：用 Google 帳號登入，免去想帳號密碼。第一次登入會自動建立帳號（名稱取自 Google 名稱，重複時加數字）；
+  如果同一個 Email 已經用密碼註冊過，要先輸入一次那個帳號的密碼才會連結（避免別人先用你的 Email 註冊來搶帳號），之後兩種方式都能登入。
+
+### 開啟 Google 登入（要自己到 Google Cloud Console 建立「用戶端 ID」）
+
+沒有設定的話，登入頁不會顯示 Google 按鈕，其他功能照常。
+
+1. 打開 [Google Cloud Console](https://console.cloud.google.com/)，選擇或建立一個專案。
+2. 左側選單 → **API 和服務** → **OAuth 同意畫面**（新版叫 Google Auth Platform → 品牌）：
+   使用者類型選「**外部**」，填應用程式名稱（例如「小賈維斯」）、使用者支援 Email、開發人員聯絡 Email，其餘可以先空著。
+   只用到 `openid`、`email`、`profile` 這些基本範圍，不需要 Google 審查。
+   狀態是「測試中」時只有「測試使用者」名單裡的帳號能登入；要讓所有人都能用，按「**發布應用程式**」改成「正式版」。
+3. **API 和服務** → **憑證** → **建立憑證** → **OAuth 用戶端 ID**：
+   - 應用程式類型：**網頁應用程式**
+   - **已授權的 JavaScript 來源**：填網站的網址（只要 `https://網域`，結尾不要加 `/`），例如
+     `https://abc123xyz-8000.proxy.runpod.net`；在自己電腦測試時再加 `http://localhost:8000`（連接埠要和實際使用的一樣）。
+     注意 Google 不接受 `http://127.0.0.1`，測試時請用 `localhost` 打開網頁。換了 pod（網址變了）要回來加上新網址。
+   - 「已授權的重新導向 URI」不用填。
+4. 建立後複製「**用戶端 ID**」（長得像 `1234567890-xxxx.apps.googleusercontent.com`）。
+   用戶端 ID 本來就是公開的（會出現在網頁上）；「用戶端密鑰」用不到，不要放到主機上。
+5. 把用戶端 ID 交給伺服器（二選一），然後重新啟動 `bash cloud/start.sh`：
+   - **建議**：在主機上建立 `/workspace/localchat-data/cloud.env`，內容一行：
+
+     ```bash
+     LOCALCHAT_GOOGLE_CLIENT_ID=1234567890-xxxx.apps.googleusercontent.com
+     ```
+
+     `start.sh`（包括開機自動啟動）每次都會讀這個檔，重開機也不用再設定。
+   - 或是啟動時直接帶入（只有這一次有效）：`LOCALCHAT_GOOGLE_CLIENT_ID=… bash cloud/start.sh`。
+     在自己電腦跑 `python -m cloud.main` 時，同樣先設定環境變數 `LOCALCHAT_GOOGLE_CLIENT_ID`。
+6. 打開登入頁，應該會看到「使用 Google 帳戶登入」按鈕。伺服器會向 Google（`oauth2.googleapis.com/tokeninfo`）確認登入資料，
+   檢查用戶端 ID、發行者、有效期限與 Email 是否已驗證，所以主機要能連到 Google。
+
+`cloud.env` 也可以放其他設定：`LOCALCHAT_GUEST=0` 關閉免註冊體驗；`LOCALCHAT_PHONE_REQUIRED=1` 讓手機號碼變成必填。
+
 ## 限制
 
-- **開放註冊**：任何知道網址的人都可以註冊並使用（測試用設計）。請不要把網址公開，測試完就停止 pod。
+- **開放註冊**：任何知道網址的人都可以註冊或免註冊體驗（測試用設計）。請不要把網址公開，測試完就停止 pod。
 - **鬧鐘、計時器只有在網頁開著時才會響**：鈴聲是從伺服器送到開著的網頁播放；網頁關掉，或手機螢幕關閉讓瀏覽器休眠時，就聽不到。
 - **所有使用者共用伺服器的時區 Asia/Taipei（台灣時間）**：「明天早上七點」一律以台灣時間計算。
 - 伺服器不會隨 pod 開機自動啟動，每次都要執行 `bash cloud/start.sh`。
@@ -195,10 +263,24 @@ nvidia-smi                                       # 顯示卡使用狀況
 
 ## 隱私
 
+給使用者看的完整說明在登入頁的「隱私權與資料保密說明」（`web/login.html`），內容依照目前的程式撰寫；
+之後改了程式（例如對話紀錄改成存檔、加了新的外部服務），記得一起更新那份說明。
+
 - 說話的聲音會傳到伺服器做辨識，**不會存成錄音檔**。
 - **聲紋只存成一串數字**（特徵值），放在該帳號的資料夾，無法還原成聲音。
-- 設定、記憶、對話紀錄、報告存在伺服器上該帳號的資料夾（`/workspace/localchat-data`）。
-- 網路搜尋的關鍵字會送到 DuckDuckGo；放音樂時的歌名會送到 YouTube。
+- 設定、記憶、使用者資料、鬧鐘、報告存在伺服器上該帳號的資料夾（`/workspace/localchat-data/accounts/帳號編號`）；
+  帳號名稱、Email、手機與密碼雜湊（scrypt）在 `/workspace/localchat-data/accounts.db`。
+- **對話紀錄只在伺服器記憶體裡**（最多 200 則），不寫進硬碟；閒置 30 分鐘或重新啟動伺服器就消失。
+- 網路搜尋的關鍵字會送到 DuckDuckGo；天氣查詢送經緯度或地名到 Open-Meteo；查附近店家送位置或地名到 OpenStreetMap 的 Nominatim／Overpass；
+  放音樂、影片時的歌名或關鍵字會送到 YouTube／Bilibili／優酷，影片模式由使用者的瀏覽器直接連平台的播放器。
+- 位置只在使用者問「附近」時向瀏覽器要一次，伺服器只放在記憶體（10 分鐘內重複使用），不存檔。
+- 主機到 RunPod 代理之間是 HTTP，瀏覽器到 RunPod 代理之間是 HTTPS。
+- 免註冊體驗的帳號 24 小時後自動刪除；正式帳號目前沒有「自己刪除帳號」的功能，使用者要求時請手動刪除：
+  停止伺服器（`bash cloud/stop.sh`）後，在 `/workspace/localchat` 執行（把 `7` 換成帳號編號，編號可以從 `accounts/` 資料夾名稱或資料庫查到）：
+
+  ```bash
+  .venv/bin/python -c "import sqlite3,shutil; i=7; db=sqlite3.connect('/workspace/localchat-data/accounts.db'); db.execute('DELETE FROM sessions WHERE user_id=?',(i,)); db.execute('DELETE FROM users WHERE id=?',(i,)); db.commit(); shutil.rmtree(f'/workspace/localchat-data/accounts/{i}', ignore_errors=True)"
+  ```
 - RunPod 是第三方的主機服務，請不要在測試時說出或輸入敏感資料。
 - **刪除所有帳號與資料**：
 

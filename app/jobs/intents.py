@@ -1,7 +1,7 @@
 """腳本意圖：常見的固定說法直接用規則解析，不經模型（4B 解析時間、數字、設備容易出錯，而且慢）。
 
 match(text, ctx) 回傳 Intent 或 None；None 代表交給模型（工具路由或一般聊天）。
-順序：畫面情境（確認中、失敗中、響鈴中）→ 介面操作 → 家電 → 鬧鐘提醒 → 天氣 → 報告／會議紀錄 → 換頁。
+順序：畫面情境（確認中、失敗中、響鈴中）→ 介面操作 → 家電 → 鬧鐘提醒 → 附近美食 → 天氣 → 報告／會議紀錄 → 換頁。
 """
 import re
 from dataclasses import dataclass, field
@@ -89,6 +89,49 @@ def _context(core: str, ctx: Context) -> Intent | None:
     return None
 
 
+# ── 音量：up／down（約 10%）、mute／unmute、set（level 0～100，「調到最大」＝100、「最小」＝10）──
+_VOL = r"(?:音量|聲音|声音)"
+_MORE = r"(?:一?點|一?点|一些|些|點兒|点儿)"
+VOL_UNMUTE = re.compile(r"(取消靜音|取消静音|解除靜音|解除静音|恢復聲音|恢复声音|打開聲音|打开声音|開啟聲音|开启声音)")
+VOL_MUTE = re.compile(r"(靜音|静音|(?:關掉|关掉|關閉|关闭)(?:聲音|声音))")
+VOL_MAX = re.compile(rf"{_VOL}(?:調|调|開|开|設|设|放|加)?(?:到|成)?最大|最大聲|最大声")
+VOL_MIN = re.compile(rf"{_VOL}(?:調|调|開|开|設|设|關|关|放|降)?(?:到|成)?最小|最小聲|最小声")
+VOL_SET = re.compile(rf"{_VOL}(?:要|再)?(?:調到|调到|調成|调成|調為|设为|設成|设成|設為|設定為|設定成|設定到|设置为|设置成|設置為|"
+                     rf"開到|开到|調|调|設|设|開|开|到|在)?(?P<pct>百分之)?(?P<n>百|一百|{N})(?P<sign>%|％|趴)?(?:左右)?(?:就好|就行|就可以)?$")
+VOL_DOWN_FIRST = re.compile(r"(太大聲|太大声|聲音太大|声音太大|音量太大|太吵|好吵|很吵|有點吵|有点吵)")
+VOL_UP_FIRST = re.compile(r"(太小聲|太小声|聲音太小|声音太小|音量太小|聽不(太)?清楚|听不(太)?清楚|聽不到|听不到)")
+VOL_UP = re.compile(rf"{_VOL}再?(?:調|调|開|开|加|放|拉|提|弄)?得?(?:大|高)|(?:調大|调大|調高|调高|提高|加大|增加|放大|開大|开大|拉高|升高|提升){_VOL}|"
+                    rf"(?:大聲|大声){_MORE}|(?:調|调|再|說|说|講|讲|開|开)?(?:大聲|大声)$")
+VOL_DOWN = re.compile(rf"{_VOL}再?(?:調|调|關|关|降|減|减|放|拉|弄)?得?(?:小|低)|(?:調小|调小|調低|调低|降低|減少|减少|減小|减小|關小|关小|拉低|放小|降){_VOL}|"
+                      rf"(?:小聲|小声){_MORE}|(?:調|调|再|說|说|講|讲|關|关)?(?:小聲|小声)$")
+
+
+def _volume(core: str) -> Intent | None:
+    if VOL_UNMUTE.search(core):
+        return Intent("volume", {"dir": "unmute"})
+    if VOL_MUTE.search(core):
+        return Intent("volume", {"dir": "mute"})
+    if VOL_MAX.search(core):
+        return Intent("volume", {"dir": "set", "level": 100})
+    if VOL_MIN.search(core):
+        return Intent("volume", {"dir": "set", "level": 10})
+    m = VOL_SET.search(core)
+    if m:
+        raw = m.group("n")
+        n = 100 if raw in ("百", "一百") else timeparse.number(raw)
+        if n is not None:
+            if not (m.group("pct") or m.group("sign")) and n <= 10:
+                n *= 10                     # 「音量調到 5」當成 10 段的第 5 段
+            return Intent("volume", {"dir": "set", "level": max(0, min(100, n))})
+    if VOL_DOWN_FIRST.search(core):
+        return Intent("volume", {"dir": "down"})
+    if VOL_UP_FIRST.search(core) or VOL_UP.search(core):
+        return Intent("volume", {"dir": "up"})
+    if VOL_DOWN.search(core):
+        return Intent("volume", {"dir": "down"})
+    return None
+
+
 # ── 介面操作 ────────────────────────────────────────────────────
 def _interface(core: str, ctx: Context) -> Intent | None:
     if re.fullmatch(r"(沒事了?|沒有了|不用了|結束(對話)?|好了|謝謝你?|掰掰|再見|拜拜|就這樣)", core):
@@ -99,14 +142,9 @@ def _interface(core: str, ctx: Context) -> Intent | None:
         return Intent("settings", {"open": True})
     if re.search(r"(關閉|關掉|離開)設定", core):
         return Intent("settings", {"open": False})
-    if re.search(r"(取消靜音|恢復聲音|打開聲音)", core):
-        return Intent("volume", {"dir": "unmute"})
-    if re.search(r"靜音", core):
-        return Intent("volume", {"dir": "mute"})
-    if re.search(r"(大聲|音量(調|開|加)?大|聲音(調|開)?大|音量(調|加)?高|調大聲|聽不(太)?清楚)", core):
-        return Intent("volume", {"dir": "up"})
-    if re.search(r"(小聲|音量(調|關)?小|聲音(調|關)?小|音量(調)?低|調小聲|太吵)", core):
-        return Intent("volume", {"dir": "down"})
+    volume = _volume(core)
+    if volume:
+        return volume
     if re.fullmatch(r"(返回|上一頁|回上一頁|退出|離開|回去|上一層)", core):
         return Intent("back")
     if ctx.task_running and re.search(r"(做到哪|進度|還要多久|完成了沒|好了沒|做好了沒|多久會好|好了嗎|完成了嗎|寫好了嗎)", core):
@@ -262,8 +300,42 @@ def _documents(core: str) -> Intent | None:
     return None
 
 
+# ── 附近美食 ────────────────────────────────────────────────────
+FOOD = re.compile(r"(美食|餐廳|餐館|飯館|食堂|小吃|好吃|吃的|吃什麼|吃飯|吃東西|可以吃|早午餐|早餐|午餐|午飯|晚餐|晚飯|宵夜|消夜|"
+                  r"咖啡|拉麵|牛肉麵|火鍋|麻辣鍋|涮涮鍋|壽司|燒肉|燒烤|牛排|披薩|漢堡|炸雞|素食|蔬食|甜點|甜品|麵包店|飲料店|手搖|"
+                  r"便當|水餃|鍋貼|滷肉飯|魯肉飯|速食|料理|麵店|海鮮)")
+FOOD_KIND = re.compile(r"(早午餐|早餐|宵夜|消夜|咖啡|牛肉麵|拉麵|火鍋|麻辣鍋|涮涮鍋|壽司|燒肉|燒烤|牛排|披薩|漢堡|炸雞|素食|蔬食|"
+                       r"甜點|甜品|麵包|飲料|手搖|便當|水餃|鍋貼|餃子|滷肉飯|魯肉飯|速食|日本料理|日式|韓國料理|韓式|泰式|"
+                       r"泰國菜|義大利麵|義式|海鮮)")
+NEAR = re.compile(r"(附近|周邊|週邊|周圍|週圍|周遭|一帶|鄰近|旁邊)")
+# 問吃的「知識」或作品，不是要找店：交給模型
+FOOD_TALK = re.compile(r"(怎麼做|做法|作法|食譜|怎麼煮|怎麼弄|熱量|卡路里|營養|為什麼|是什麼|什麼意思|好吃嗎|好不好吃|歷史|由來|"
+                       r"起源|英文|怎麼說|發明|方法|健康嗎|會胖|減肥|電影|影片|節目|漫畫|動畫|歌|頻道)")
+FIND_SHOP = re.compile(r"(哪裡|哪邊|哪家|哪間)(有|可以|的)?.{0,8}?" + FOOD.pattern
+                       + r"|(推薦|介紹|找|搜尋|查|列出)(一下|一些|幾家|幾間|一家|一間|個)?.{0,8}?(餐廳|餐館|美食|小吃|吃的|店|館|廳|"
+                       + FOOD_KIND.pattern + ")")
+PLACE_HEAD = re.compile(r"^(?:我想|我要|想要|想|要|推薦一下|推薦|介紹|找一下|找找|找|搜尋|查一下|查詢|查|看看|看一下|告訴我|"
+                        r"列出|有沒有|哪裡有|現在|我人在|人在|我在|在|去)+")
+HERE_WORDS = {"這", "這裡", "這邊", "我", "我家", "我們家", "我們", "家", "家裡", "我這", "我這邊", "我這裡", "我們這", "我們這邊",
+             "你", "目前位置", "現在位置", "我的位置", "目前的位置", "現在的位置", "公司", "我公司", "學校"}
+
+
+def _places(core: str) -> Intent | None:
+    if not FOOD.search(core) or FOOD_TALK.search(core):
+        return None
+    near = NEAR.search(core)
+    if not near and not FIND_SHOP.search(core):
+        return None
+    kind = FOOD_KIND.search(core)
+    place = None
+    if near:
+        cand = PLACE_HEAD.sub("", core[:near.start()]).rstrip("的")
+        place = cand if cand and cand not in HERE_WORDS and len(cand) <= 12 else None      # 「我家附近」＝使用者的位置
+    return Intent("places", {"keyword": kind.group(1) if kind else "", "place": place or find_city(core)})
+
+
 # ── 換頁 ────────────────────────────────────────────────────────
-NAV_VERB = r"(?:打開|開啟|進入|切到|切換到|切換|去|到|回到|回|顯示|看看|看一下|看|開|找)"
+NAV_VERB =r"(?:打開|開啟|進入|切到|切換到|切換|去|到|回到|回|顯示|看看|看一下|看|開|找)"
 
 
 def _navigate(core: str) -> Intent | None:
@@ -288,7 +360,7 @@ def match(text: str, ctx: Context | None = None) -> Intent | None:
     if not core and not light:
         return None
     for step in (lambda: _context(light, ctx), lambda: _interface(core, ctx), lambda: _device(core, ctx),
-                 lambda: _alarm(core, ctx), lambda: _weather(core, ctx), lambda: _documents(core),
+                 lambda: _alarm(core, ctx), lambda: _places(core), lambda: _weather(core, ctx), lambda: _documents(core),
                  lambda: _navigate(core)):
         intent = step()
         if intent:

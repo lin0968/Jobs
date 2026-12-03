@@ -144,6 +144,9 @@ const FULL = {
   task: (o) => ['task', `<div class="view ov thinking">${halo}${orb(640, 452, 290, ICONS.refresh.replace('<svg', '<svg class="spin"'))}
       <div class="title top">${esc(o.title || '正在處理…')}</div>
       <div class="pill bottom"><span class="ico">${ic(o.icon || 'doc')}</span><span class="sep"></span><span class="txt fit" data-b="text">${esc(o.text)}</span></div></div>`],
+  // 清單（附近美食）：每家都是連到 Google 地圖的連結；.noact 讓點連結時畫布不把它當成「關閉」
+  list: (o) => ['list:' + listKey(o), `<div class="view ov list"><div class="glass lcard">${listHead(o)}
+      <div class="lgrid noact">${listRows(o)}</div><div class="lnote">${esc(o.note || '')}</div></div></div>`],
   progress: (o) => ['progress', `<div class="view ov prog">
       <div class="glass pcard"><div class="ph">${ic('report')}<span class="s"></span><span data-b="title">${esc(o.title)}</span></div></div>
       ${orb(250, 463, 200)}<div class="pct"><span data-b="percent">${esc(o.percent)}</span>%</div>
@@ -174,6 +177,41 @@ const FLOAT = {
       <div class="main"><div class="t fit" data-b="text">${esc(o.text || c.place)}</div><div class="s" data-b="card.place">${esc(c.place)}</div></div>
       <span class="sep"></span><div class="val">${ic(c.icon || 'partly').replace('<svg', '<svg style="width:120px;height:82px"')}<div class="v"><span data-b="card.temp">${esc(c.temp)}</span>°C</div></div></div>`]; },
 };
+
+// ── 清單（附近美食） ─────────────────────────────────────────
+// 畫布和手機直立時的 #sheet 用同一份內容；店家換了才整個重畫，「可以繼續說」提示只切換 class
+const listItems = (o) => (Array.isArray(o.items) ? o.items : []).slice(0, 8);
+const listKey = (o) => listItems(o).map((it) => it.name).join('|') + '#' + (o.title || '');
+function listHead(o) {
+  return `<div class="lh">${ic('dish')}<div class="tt"><div class="t fit">${esc(o.title || '附近美食')}</div>
+      <div class="s" data-b="sub">${esc(o.sub || '')}</div></div>
+      <span class="follow${o.follow ? ' on' : ''}" data-on="follow" title="可以繼續說">${ic('wave')}<span class="ft">可以繼續說</span></span>
+      <div class="x" data-act="dismiss" title="關閉">${ic('close')}</div></div>`;
+}
+function listRows(o) {
+  return listItems(o).map((it, i) => {
+    const badge = it.open === true ? '<b class="op">營業中</b>' : it.open === false ? '<b class="cl">休息中</b>' : '';
+    const url = /^https:\/\//.test(it.url || '') ? it.url : '#';
+    return `<a class="li" href="${esc(url)}" target="_blank" rel="noopener noreferrer" title="${esc(it.name)}：在 Google 地圖查看">
+      <span class="no">${i + 1}</span><span class="bd"><span class="nm">${esc(it.name)}</span>
+      <span class="mt"><span class="d">${esc(it.dist || '')}</span>${it.walk ? `<span class="w">${esc(it.walk)}</span>` : ''}${badge}<span class="k">${esc(it.kind || '')}</span></span></span></a>`;
+  }).join('') || '<div class="none">沒有找到店家</div>';
+}
+// 手機直立：1280×892 的畫布會縮得很小，清單改用一般大小的文字蓋滿整個畫面
+const PORTRAIT = matchMedia('(max-aspect-ratio: 4/5)');
+function sheet(o) {
+  let el = document.getElementById('sheet');
+  if (!(o && o.kind === 'list' && PORTRAIT.matches)) { if (el) el.remove(); return; }
+  if (!el) { el = document.createElement('div'); el.id = 'sheet'; document.body.appendChild(el); }
+  const key = listKey(o);
+  if (el.dataset.key !== key) {
+    el.innerHTML = `${listHead(o)}<div class="lgrid noact">${listRows(o)}</div><div class="lnote">${esc(o.note || '')}</div>`;
+    el.dataset.key = key;
+  }
+  bind(el, o);
+  fitAll(el);
+}
+PORTRAIT.addEventListener?.('change', () => sheet(S.overlay));
 
 // ── 文字排版 ─────────────────────────────────────────────────
 // 長問句拆成兩行（盡量在標點或正中間斷開），例如「確定要關閉／所有家電嗎？」
@@ -209,12 +247,14 @@ function bind(root, o) {
     if (v != null && el.textContent !== String(v)) el.textContent = v;
   });
   root.querySelectorAll('[data-w]').forEach((el) => { el.style.width = (+get(o, el.dataset.w) || 0) + '%'; });
+  root.querySelectorAll('[data-on]').forEach((el) => el.classList.toggle('on', !!get(o, el.dataset.on)));
 }
 function render() {
   $('#header').innerHTML = header();
   const pk = S.page + (S.page === 'standby' ? JSON.stringify(S.weather) : '');
   if (pk !== pageKey) { $('#page').innerHTML = pageHtml(); pageKey = pk; }
   const o = S.overlay;
+  sheet(o);
   const box = $('#overlay');
   const floating = !!(o && PAGES[S.page] && FLOAT[o.kind] && !o.full);
   const make = o && (floating ? FLOAT : FULL)[o.kind];
@@ -298,6 +338,17 @@ const DEMOS = {
     card: { kind: 'ac', title: '客廳冷氣', title2: '客廳冷氣已設定', value: '26°C', art: 'ac' } } },
   'drive': { page: 'drive' }, 'docs': { page: 'docs' }, 'butler': { page: 'butler' }, 'monitor': { page: 'monitor' },
   'ring': { page: 'home', overlay: { kind: 'ring', title: '鬧鐘時間到', value: '07:00', sub: '起床' } },
+  'places': { page: 'home', overlay: { kind: 'list', title: '附近美食', sub: '你的位置・500公尺內', note: '資料來源：© OpenStreetMap 貢獻者・點店名開啟 Google 地圖',
+    items: [['阜杭豆漿', '早餐・中式', '320 公尺', '步行 4 分', true], ['老鮮樓', '台式・地方小吃', '180 公尺', '步行 2 分', null],
+      ['大河屋', '日式・燒烤', '220 公尺', '步行 3 分', true], ['十三川日本拉麵 公園店', '拉麵', '280 公尺', '步行 4 分', false],
+      ['Mister Donut 微風台北車站店', '甜甜圈', '40 公尺', '步行 1 分', true], ['扒飯眷村菜', '餐廳', '80 公尺', '步行 1 分', null],
+      ['八方雲集 誠品站前店', '水餃', '90 公尺', '步行 1 分', true], ['越新旺', '越式', '450 公尺', '步行 6 分', null]]
+      .map(([name, kind, dist, walk, open]) => ({ name, kind, dist, walk, open, url: 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(name) })) } },
+  'places-follow': { page: 'home', overlay: { kind: 'list', title: '台中車站附近拉麵', sub: '台中車站・1.5公里內', follow: true,
+    note: '資料來源：© OpenStreetMap 貢獻者・點店名開啟 Google 地圖',
+    items: [{ name: '花月嵐拉麵', kind: '拉麵', dist: '190 公尺', walk: '步行 3 分', open: true, url: 'https://www.google.com/maps/search/?api=1&query=%E8%8A%B1%E6%9C%88%E5%B5%90' },
+      { name: '屯京拉麵', kind: '麵食', dist: '640 公尺', walk: '步行 9 分', open: null, url: 'https://www.google.com/maps/search/?api=1&query=%E5%B1%AF%E4%BA%AC' },
+      { name: '銀座拉麵', kind: '日式', dist: '1.2 公里', walk: '步行 16 分', open: false, url: 'https://www.google.com/maps/search/?api=1&query=%E9%8A%80%E5%BA%A7' }] } },
 };
 if (DEMO) {
   const base = { status: { online: true, battery: 85 }, weather: { temp: 26, text: '晴時多雲', icon: 'partly' } };

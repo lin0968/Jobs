@@ -9,6 +9,7 @@
   - 音量、剪貼簿、打開報告、裝置電池狀態：改成送指令給網頁
 """
 import re
+import shutil
 import time
 import urllib.parse
 from pathlib import Path
@@ -16,6 +17,7 @@ from pathlib import Path
 from PySide6.QtCore import QObject, QTimer
 
 from app.enroll_dialog import HINT_AFTER, MIN_CONSISTENCY, NEEDED
+from app.jobs import intents
 from app.jobs.host import JobsWindow
 from app.profiles import SLOTS, Profiles
 from app.skills import Skills
@@ -26,15 +28,21 @@ from app.window import SENSITIVITY_NAMES
 from .channel import Channel
 from .devices import BROWSER_CAMERA, BROWSER_MIC, BROWSER_SPEAKER, NetCamera, NetMic, NetPlayer, NetRecorder
 from .engines import TtsClient
+from . import media
 from .music import CloudMusic
 
 NO_SKILLS_DIR = Path("__no_skills__")      # 不載入 skills/ 資料夾（那是桌面版在本機執行的腳本）
 CHAT_KEEP = 200
 SETTING_KEYS = ("system_prompt", "speak", "speed", "wake", "wake_sensitivity", "voice_threshold", "city",
-                "standby_after", "followup_seconds", "sim_offline", "fullscreen")
+                "standby_after", "conversation_seconds", "sim_offline", "fullscreen", "video_platform", "play_mode")
 REPORT_FILE = re.compile(r"^[^/\\:*?\"<>|]+\.md$")
 IDLE_CLOSE = 30 * 60       # 沒有任何分頁連著超過這麼久（而且沒有工作在跑）就收掉這個 Session
 TEXT_WAIT = 120            # 等網頁送會議內容的最長秒數
+LOC_FRESH = 600            # 瀏覽器給的位置多久內可以直接用（附近美食）
+LOC_WAIT, LOC_ASK_WAIT = 8, 25      # 等瀏覽器回傳位置的秒數；瀏覽器正在問使用者要不要允許時多等一些
+LOC_ERRORS = {"denied": "瀏覽器沒有允許取得位置", "insecure": "這個網址不是 HTTPS，瀏覽器不能取得位置",
+              "unsupported": "這個瀏覽器不能取得位置", "unavailable": "目前取不到你的位置", "timeout": "取得位置逾時"}
+GUEST_DONE = "免費體驗已經用完了，註冊帳號就能繼續使用。"
 
 
 def reports_dir(folder: Path) -> Path:
@@ -130,7 +138,7 @@ class CloudSession(JobsWindow):
         self.settings, self.memory = Settings(self.folder), Memory(self.folder)
         self.engine, self.whisper, self.search = self.hub.llm, self.hub.stt, self.hub.search
         self.skills = Skills(NO_SKILLS_DIR)         # 內建工具由 JobsWindow 加入；音樂改成雲端版
-        self.music = CloudMusic(self.channel)
+        self.music = CloudMusic(self.channel, self.account_id, self.settings)
         self.skills.add(self.music)
         self.recorder = NetRecorder(self)
         self.player = NetPlayer(self.channel, self)
@@ -166,8 +174,12 @@ class CloudSession(JobsWindow):
     def _make_server(self):
         return self.channel
 
-    def _set_volume(self, direction: str):
-        self.channel.send_json({"t": "volume", "dir": direction}, to="owner")
+    def _set_volume(self, direction: str, level: int | None = None):
+        """網頁的總音量（0～100%）：有收音分頁就送給它，沒有（只打字）就送給所有分頁。"""
+        msg = {"t": "volume", "dir": direction}
+        if level is not None:
+            msg["level"] = int(level)
+        self.channel.send_json(msg, to="owner" if self.channel.has_owner else None)
 
     def _open_settings(self, on: bool = True):
         """說「打開設定」：開在正在說話的分頁（沒有收音分頁時，例如打字，就全部分頁）。"""
@@ -176,6 +188,46 @@ class CloudSession(JobsWindow):
 
     def _log(self, message: str):
         super()._log(f"[{self.account_name}] {message}")
+
+    # ── 注入點：位置（附近美食）────────────────────────────────────────
+    def _locate(self, done):
+        """向瀏覽器要使用者的位置（navigator.geolocation，要 HTTPS）：10 分鐘內拿過的直接用；
+        拿不到（不允許、不支援、逾時）就 done(None, 原因)，改用設定的城市找。位置只放在記憶體，不存檔。"""
+        loc = getattr(self, "client_loc", None)
+        if loc and time.monotonic() - loc["at"] < LOC_FRESH:
+            return done(loc, "")
+        if self.channel.connected == 0:
+            return done(None, "")
+        if not hasattr(self, "_loc_timer"):
+            self._loc_timer = QTimer(self, singleShot=True)
+            self._loc_timer.timeout.connect(lambda: self._location_done(None, "等不到瀏覽器回傳位置"))
+            self.loc_waiters = []
+        self.loc_waiters.append(done)
+        if not self._loc_timer.isActive():
+            self.channel.send_json({"t": "need_location"}, to="owner" if self.channel.has_owner else None)
+            self._loc_timer.start(LOC_WAIT * 1000)
+
+    def _on_location(self, msg: dict):
+        if msg.get("status") == "asking":          # 瀏覽器正在問使用者要不要允許：多等一下，畫面提示按「允許」
+            if getattr(self, "loc_waiters", None):
+                self._loc_timer.start(LOC_ASK_WAIT * 1000)
+                self.tool_timer.stop()
+                self._show({"kind": "task", "title": "需要你的位置", "text": "請在瀏覽器按「允許」取得位置", "icon": "pin"})
+            return
+        lat, lon, acc = msg.get("lat"), msg.get("lon"), msg.get("acc")
+        if (isinstance(lat, (int, float)) and isinstance(lon, (int, float)) and -90 <= lat <= 90 and -180 <= lon <= 180
+                and (lat, lon) != (0, 0)):
+            self.client_loc = {"lat": float(lat), "lon": float(lon), "at": time.monotonic(),
+                               "acc": float(acc) if isinstance(acc, (int, float)) else None}
+            return self._location_done(self.client_loc, "")       # 晚到的也記下來，下次直接用
+        self._location_done(None, LOC_ERRORS.get(str(msg.get("error") or ""), "瀏覽器沒有提供位置"))
+
+    def _location_done(self, loc, note: str):
+        waiters, self.loc_waiters = getattr(self, "loc_waiters", []), []
+        if hasattr(self, "_loc_timer"):
+            self._loc_timer.stop()
+        for done in waiters if not self.closed else []:
+            done(loc, note)
 
     # ── 注入點：瀏覽器的裝置 ────────────────────────────────────────────
     def _refresh_devices(self):
@@ -269,6 +321,43 @@ class CloudSession(JobsWindow):
         if text and "token/秒" not in text and not text.startswith("正在載入模型"):
             self.channel.send_json({"t": "toast", "text": text, "ms": 6000})
 
+    # ── 免註冊體驗：訪客帳號只能對話幾次（次數記在帳號資料庫，重新整理、重開伺服器都不會重算）─────────
+    accounts = None             # Sessions.get() 設定成帳號資料庫（cloud/accounts.py）
+
+    def _handle(self, text: str, speaker=None):
+        """每一句要處理的話（語音或打字）都會經過這裡；訪客先扣一次，用完了就請他註冊。"""
+        if self.accounts is not None and not self._guest_free(text):
+            turn = self.accounts.use_guest_turn(self.account_id)
+            if turn is not None:
+                ok, left = turn
+                self.channel.send_json({"t": "guest", "guest": True, "remaining": left, "exhausted": not ok})
+                if not ok:
+                    self.session = True
+                    self.followup_timer.stop()
+                    self._clear_pending()
+                    self.chat.add_user(text)
+                    self._reply(GUEST_DONE, followup=False)
+                    return
+        super()._handle(text, speaker)
+
+    def _guest_free(self, text: str) -> bool:
+        """回答畫面上的確認（好／取消／再試一次）不算一次新的對話。"""
+        if self.awaiting not in ("confirm", "error"):
+            return False
+        intent = intents.match(text, self._context())
+        return intent is not None and intent.kind in ("confirm", "cancel", "retry")
+
+    def _send(self, text: str, speaker: int | None = None) -> bool:
+        """音樂／影片在播時「關閉影片」「停止播放」「暫停一下」「繼續播放」：不經模型直接處理（快，小模型也不會判斷錯）。"""
+        mode = self.music.quick(text)
+        if mode is None:
+            return super()._send(text, speaker)
+        name = self.profiles.items[speaker]["name"].strip() if speaker is not None else ""
+        self.chat.add_user(text, name or None)
+        self.history.append({"role": "user", "content": f"{name}：{text}" if name else text})
+        self._reply(self.music.run({"mode": mode, "query": ""}), followup=False)
+        return True
+
     # 設定頁要跟著更新的時機（說「記住…」、使用者或聲紋改了）
     def _refresh_memory(self):
         super()._refresh_memory()
@@ -299,13 +388,14 @@ class CloudSession(JobsWindow):
         elif t == "text":
             text = str(msg.get("text") or "").strip()[:2000]
             if text:
+                self.music.last_conn = conn_id      # 沒有收音分頁時，音樂播在最後打字的分頁
                 self.input.setText(text)
                 self._send_typed()
         elif t == "mic":
             if msg.get("on"):
                 if self.channel.owner not in (None, conn_id):
                     self.player.owner_gone()        # 換成另一個分頁收音播放
-                    self.music.on_client("ended")   # 舊分頁收到 owner:false 會自己把音樂停掉
+                    self.music.conn_lost(self.channel.owner)    # 舊分頁收到 owner:false 會自己把音樂停掉
                 self.channel.set_owner(conn_id)
                 self._mic_changed(True)
             elif owner:
@@ -331,18 +421,23 @@ class CloudSession(JobsWindow):
             if callback is not None:
                 callback(str(msg.get("text") or "")[:20000])
         elif t == "music":
-            note = self.music.on_client(str(msg.get("state") or ""))
+            note = self.music.on_client(str(msg.get("state") or ""), conn_id, msg)
             if note:
                 self.statusBar().showMessage(note, 8000)
+        elif t == "hello":
+            self.music.client_hello(conn_id, msg)   # 時區、語言、是不是手機：決定影音平台與播放方式
+        elif t == "location":
+            self._on_location(msg)
 
     def on_disconnect(self, conn_id: int, was_owner: bool):
+        if not self.closed:
+            self.music.on_disconnect(conn_id)       # 播音樂的分頁關了：音樂也跟著停了
         if not self.closed and was_owner:
             self._mic_changed(False)
 
     def _mic_changed(self, on: bool):
         if not on:
-            self.player.owner_gone()
-            self.music.on_client("ended")           # 收音分頁關了：音樂也跟著那個分頁停了
+            self.player.owner_gone()                # 只關麥克風時音樂照樣在那個分頁播（長駐），不用停
             if self.enroll is not None:
                 self._enroll_end(False)
         self.mic.connected = on
@@ -453,12 +548,18 @@ class CloudSession(JobsWindow):
                 self._on_city()
             elif key == "standby_after":
                 self.standby_spin.setValue(int(v))
-            elif key == "followup_seconds":
-                self.followup_spin.setValue(int(v))
+            elif key in ("conversation_seconds", "followup_seconds"):     # followup_seconds：舊名稱，照樣接受
+                self.window_spin.setValue(int(v))
             elif key == "sim_offline":
                 self.offline_check.setChecked(bool(v))
             elif key == "fullscreen":
                 self.settings["fullscreen"] = bool(v)
+            elif key == "video_platform":
+                if v in media.CHOICES:              # auto／youtube／bilibili／youku
+                    self.settings["video_platform"] = v
+            elif key == "play_mode":
+                if v in media.PLAY_MODES:           # auto／video／audio
+                    self.settings["play_mode"] = v
 
     def _select_slot(self, slot: int):
         if not 0 <= slot < SLOTS:
@@ -598,6 +699,10 @@ class CloudSession(JobsWindow):
         for t in self.timers + [self.idle_timer, self.followup_timer, self.pending_timer, self.ring_timer,
                                 self.tool_timer, self._chat_timer, self._panel_timer]:
             t.stop()
+        for name in ("_loc_timer", "list_timer"):       # 附近美食：等位置、清單自動收掉
+            if hasattr(self, name):
+                getattr(self, name).stop()
+        self.loc_waiters = []
         self._cancel_chat()
         if self.task is not None:
             self.task.cancel()
@@ -620,9 +725,10 @@ class CloudSession(JobsWindow):
 class Sessions(QObject):
     """帳號 → Session。只在 Qt 主執行緒使用。"""
 
-    def __init__(self, hub, root: Path):
+    def __init__(self, hub, root: Path, accounts=None):
         super().__init__()
         self.hub, self.root = hub, root
+        self.accounts = accounts            # 帳號資料庫：訪客的對話次數、清除過期的訪客帳號
         self.items: dict[int, CloudSession] = {}
         self.timer = QTimer(self)
         self.timer.timeout.connect(self._reap)
@@ -632,6 +738,7 @@ class Sessions(QObject):
         s = self.items.get(account_id)
         if s is None or s.closed:
             s = CloudSession(account_id, name, self.root / str(account_id), self.hub, Channel())
+            s.accounts = self.accounts
             self.items[account_id] = s
         return s
 
@@ -645,6 +752,21 @@ class Sessions(QObject):
             if s.channel.connected == 0 and s.task is None and now - s.channel.last_seen > IDLE_CLOSE:
                 s.close_session()
                 del self.items[account_id]
+        self._purge_guests()
+
+    def _purge_guests(self):
+        """免註冊體驗的帳號過期（24 小時，或已經登出）：收掉 Session、刪除資料夾，再刪除帳號。"""
+        if self.accounts is None:
+            return
+        for account_id in self.accounts.expired_guests():
+            s = self.items.pop(account_id, None)
+            if s is not None and not s.closed:
+                s.channel.send_json({"t": "bye", "reason": "expired"})
+                s.close_session()
+            folder = self.root / str(account_id)
+            shutil.rmtree(folder, ignore_errors=True)
+            if not folder.exists():             # 檔案還被占用就下一輪再試，帳號先留著（已經不能登入）
+                self.accounts.delete_user(account_id)
 
     def close_all(self):
         for s in self.items.values():

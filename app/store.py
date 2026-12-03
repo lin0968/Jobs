@@ -42,13 +42,18 @@ class Settings:
         "city": "高雄",                     # 天氣預設城市
         "fullscreen": False,                # JOBS 介面全螢幕（kiosk）
         "standby_after": 60,                # 主畫面閒置幾秒進入待機
-        "followup_seconds": 8,              # 回答完後幾秒內不用喚醒詞也能接著說
+        "conversation_seconds": 60,         # 喚醒後免喚醒時間：叫醒或回答完後幾秒內不用喚醒詞也能接著說（10～300）
         "sim_offline": False,               # 模擬家電離線（展示失敗畫面）
+        # 雲端版的影音（cloud/music.py）：優先的影音平台 auto／youtube／bilibili／youku（auto：中國大陸用優酷，其他用 YouTube）
+        "video_platform": "auto",
+        "play_mode": "auto",                # auto（手機、平板只放聲音，電腦看影片）／video／audio
     }
 
     def __init__(self, folder=None):
         self.path = (folder or DATA) / "settings.json"      # 雲端版：每個帳號自己的資料夾
         self.values = {**self.DEFAULTS, **_load(self.path, {})}
+        # 舊版的「回答完後幾秒內可以接著說」（3～30 秒，預設 8）：改成 conversation_seconds（預設 60），舊值不沿用
+        self.values.pop("followup_seconds", None)
 
     def __getitem__(self, key):
         return self.values[key]

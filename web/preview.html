@@ -1,0 +1,190 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#e2ebf8">
+<title>操作預覽・小賈維斯</title>
+<style>
+  :root {
+    --ink: #26344a; --ink-2: #4a5b72; --ink-3: #6d7c91; --blue: #3f74c4;
+    --shadow: 0 18px 40px rgba(70, 100, 150, .16), 0 2px 6px rgba(70, 100, 150, .10);
+    --font: "Noto Sans TC", "Microsoft JhengHei UI", "Microsoft JhengHei", "PingFang TC", sans-serif;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { min-height: 100%; }
+  body {
+    font-family: var(--font); color: var(--ink); min-height: 100vh; min-height: 100dvh;
+    display: flex; flex-direction: column; align-items: center; padding: 22px 16px 28px;
+    background:
+      radial-gradient(ellipse 55% 45% at 50% 50%, rgba(255, 255, 255, .85), rgba(255, 255, 255, 0) 70%),
+      radial-gradient(ellipse 40% 35% at 8% 12%, rgba(214, 200, 246, .55), rgba(214, 200, 246, 0) 70%),
+      radial-gradient(ellipse 45% 40% at 95% 95%, rgba(246, 214, 232, .45), rgba(246, 214, 232, 0) 70%),
+      radial-gradient(ellipse 50% 40% at 90% 10%, rgba(190, 220, 255, .6), rgba(190, 220, 255, 0) 70%),
+      linear-gradient(165deg, #edf2fb 0%, #dfe8f7 55%, #d7e2f4 100%);
+    background-attachment: fixed;
+  }
+  header { width: min(980px, 100%); display: flex; align-items: center; gap: 12px; margin-bottom: 14px; }
+  header h1 { flex: 1; font-size: 26px; font-weight: 900; letter-spacing: 2px; }
+  header h1 small { display: block; font-size: 14px; font-weight: 700; color: var(--ink-3); letter-spacing: 1px; margin-top: 2px; }
+  .back { font-size: 15px; font-weight: 700; color: var(--blue); text-underline-offset: 3px; white-space: nowrap; }
+  .frame { position: relative; width: min(980px, 100%); aspect-ratio: 1280 / 892; border-radius: 22px; overflow: hidden;
+    border: 2px solid #fff; box-shadow: var(--shadow); background: #e6eef9; }
+  .frame iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; pointer-events: none; opacity: 0; transition: opacity .35s; }
+  .frame iframe.on { opacity: 1; }
+  .cap { width: min(980px, 100%); display: flex; align-items: center; gap: 16px; margin-top: 14px; }
+  .cap-text { flex: 1; min-width: 0; min-height: 72px; }
+  .ctrl { display: flex; align-items: center; gap: 12px; flex: none; }
+  .cap-step { font-size: 13px; font-weight: 800; color: var(--blue); letter-spacing: 1px; }
+  .cap-title { font-size: 20px; font-weight: 900; margin-top: 1px; }
+  .cap-desc { font-size: 15px; color: var(--ink-2); line-height: 1.6; margin-top: 2px; }
+  .nav { width: 48px; height: 48px; flex: none; border-radius: 50%; border: 2px solid #fff; cursor: pointer; color: var(--ink);
+    background: linear-gradient(180deg, rgba(214, 233, 255, .98), rgba(176, 210, 250, .92)); box-shadow: 0 6px 16px rgba(70, 100, 150, .18);
+    font: inherit; font-size: 22px; font-weight: 900; display: flex; align-items: center; justify-content: center; }
+  .nav:disabled { opacity: .4; cursor: default; }
+  .dots { display: flex; gap: 2px; justify-content: center; }
+  /* 點點本身小，按的範圍放大到 24×24 */
+  .dots button { width: 20px; height: 24px; border: 0; padding: 0; cursor: pointer; background: none; display: flex; align-items: center; justify-content: center; }
+  .dots button::before { content: ""; width: 10px; height: 10px; border-radius: 5px; background: rgba(110, 130, 160, .35); transition: width .2s; }
+  .dots button[aria-current="true"] { width: 32px; }
+  .dots button[aria-current="true"]::before { width: 24px; background: var(--blue); }
+  .nav:focus-visible, .dots button:focus-visible, .cta button:focus-visible, .cta a:focus-visible, .back:focus-visible {
+    outline: 3px solid rgba(63, 116, 196, .45); outline-offset: 2px; }
+  .cta { width: min(980px, 100%); display: flex; gap: 12px; margin-top: 18px; flex-wrap: wrap; }
+  .cta > * { flex: 1 1 240px; min-height: 54px; border-radius: 27px; border: 2px solid #fff; box-shadow: var(--shadow); cursor: pointer;
+    font: inherit; font-size: 17px; font-weight: 900; letter-spacing: 1px; color: var(--ink); text-decoration: none;
+    display: flex; align-items: center; justify-content: center; text-align: center; padding: 8px 16px; }
+  .cta .primary { background: linear-gradient(180deg, rgba(214, 233, 255, .98), rgba(176, 210, 250, .92)); }
+  .cta .plain { background: rgba(255, 255, 255, .75); }
+  .cta button:disabled { opacity: .55; cursor: default; }
+  .err { width: min(980px, 100%); min-height: 22px; margin-top: 10px; font-size: 15px; font-weight: 700; color: #b8413f; text-align: center; }
+  .fine { width: min(980px, 100%); margin-top: 6px; font-size: 13px; color: var(--ink-3); text-align: center; line-height: 1.6; }
+  [hidden] { display: none !important; }
+  @media (max-width: 520px) {
+    header h1 { font-size: 22px; }
+    .frame { border-radius: 16px; }
+    .cap { flex-direction: column; align-items: stretch; gap: 10px; }    /* 手機：說明在上、切換按鈕在下 */
+    .ctrl { justify-content: space-between; }
+    .nav { width: 44px; height: 44px; font-size: 20px; }
+    .cap-title { font-size: 18px; }
+    .cap-desc { font-size: 14px; }
+  }
+</style>
+</head>
+<body>
+<header>
+  <h1>操作預覽<small>不用登入，先看看小賈維斯的畫面</small></h1>
+  <a class="back" href="login.html">← 登入／註冊</a>
+</header>
+<div class="frame" id="frame" aria-hidden="true"></div>
+<div class="cap">
+  <div class="cap-text" aria-live="polite">
+    <div class="cap-step" id="step"></div>
+    <div class="cap-title" id="cap-title"></div>
+    <div class="cap-desc" id="cap-desc"></div>
+  </div>
+  <div class="ctrl">
+    <button class="nav" id="prev" type="button" aria-label="上一個畫面">‹</button>
+    <div class="dots" id="dots" role="group" aria-label="選擇畫面"></div>
+    <button class="nav" id="next" type="button" aria-label="下一個畫面">›</button>
+  </div>
+</div>
+<div class="cta">
+  <button class="primary" id="guest" type="button" hidden><span>免註冊體驗，立即試用 <span id="turns">3</span> 次對話</span></button>
+  <a class="plain" href="login.html#register">註冊帳號</a>
+</div>
+<div class="err" id="err" role="alert"></div>
+<p class="fine">這些是示範畫面，不會連到伺服器。使用免註冊體驗即表示你同意登入頁的「隱私權與資料保密說明」。</p>
+<script>
+(() => {
+  'use strict';
+  const $ = (id) => document.getElementById(id);
+  // 示範畫面用 cloud.html?demo=…（app.js 的 DEMOS，不連伺服器）
+  const SLIDES = [
+    { demo: 'ui-02', title: '待命畫面', desc: '時間、日期和天氣一眼就看到；說「小賈維斯」就能叫醒我。' },
+    { demo: 'ui-01', title: '主畫面', desc: '雲監視器、雲端硬碟、文書處理、智慧管家，點一下或用說的就能打開。' },
+    { demo: 'ui-03', title: '用說的下指令', desc: '叫醒後直接說出要做的事，畫面會即時顯示聽到的內容；不方便說話時也可以打字。' },
+    { demo: 'ui-06', title: '查天氣', desc: '例如「明天天氣如何？」，回答會用說的，也會顯示天氣卡片。' },
+    { demo: 'ui-07', title: '鬧鐘與提醒', desc: '例如「明天早上七點叫我起床」，時間到了網頁會響鈴。' },
+    { demo: 'ui-08', title: '控制家電', desc: '例如「把客廳冷氣開到 26 度」（目前是示範用的模擬家電）。' },
+    { demo: 'ui-09', title: '重要的事先確認', desc: '像是「關掉所有家電」這類操作，會先問你確定再做。' },
+    { demo: 'ui-12b', title: '研究報告', desc: '例如「幫我做一份電動車的研究報告」，做好後可以在設定頁的報告區閱讀和下載。' },
+  ];
+  const frame = $('frame'), dots = $('dots');
+  const frames = [];
+  let cur = 0;
+
+  SLIDES.forEach((s, i) => {
+    const d = document.createElement('button');
+    d.type = 'button';
+    d.setAttribute('aria-label', `第 ${i + 1} 個畫面：${s.title}`);
+    d.onclick = () => show(i);
+    dots.appendChild(d);
+  });
+
+  function load(i) {
+    if (frames[i] || i < 0 || i >= SLIDES.length) return frames[i];
+    const f = document.createElement('iframe');
+    f.title = SLIDES[i].title;
+    f.tabIndex = -1;
+    f.loading = 'eager';
+    f.src = `cloud.html?demo=${encodeURIComponent(SLIDES[i].demo)}&still=0`;
+    frame.appendChild(f);
+    frames[i] = f;
+    return f;
+  }
+  function show(i) {
+    cur = Math.max(0, Math.min(SLIDES.length - 1, i));
+    const f = load(cur);
+    frames.forEach((x) => x && x.classList.toggle('on', x === f));
+    load(cur + 1);                       // 先載入下一張，切換時不會空白
+    const s = SLIDES[cur];
+    $('step').textContent = `${cur + 1} / ${SLIDES.length}`;
+    $('cap-title').textContent = s.title;
+    $('cap-desc').textContent = s.desc;
+    $('prev').disabled = cur === 0;
+    $('next').disabled = cur === SLIDES.length - 1;
+    [...dots.children].forEach((d, k) => d.setAttribute('aria-current', String(k === cur)));
+  }
+  $('prev').onclick = () => show(cur - 1);
+  $('next').onclick = () => show(cur + 1);
+  addEventListener('keydown', (e) => {
+    if (e.key === 'ArrowLeft') show(cur - 1);
+    else if (e.key === 'ArrowRight') show(cur + 1);
+  });
+  // 手機：左右滑動切換
+  let x0 = null;
+  frame.parentElement.addEventListener('touchstart', (e) => { x0 = e.touches[0].clientX; }, { passive: true });
+  frame.parentElement.addEventListener('touchend', (e) => {
+    if (x0 == null) return;
+    const dx = e.changedTouches[0].clientX - x0;
+    x0 = null;
+    if (Math.abs(dx) > 40) show(cur + (dx < 0 ? 1 : -1));
+  });
+  show(0);
+
+  // 免註冊體驗（伺服器有開放才顯示）
+  fetch('/api/config').then((r) => (r.ok ? r.json() : null)).then((c) => {
+    if (!c || !c.guest) return;
+    $('turns').textContent = c.guest_turns || 3;
+    $('guest').hidden = false;
+  }).catch(() => {});
+  $('guest').addEventListener('click', async () => {
+    const b = $('guest');
+    b.disabled = true;
+    $('err').textContent = '';
+    try {
+      const r = await fetch('/api/guest', { method: 'POST', credentials: 'same-origin' });
+      let data = {};
+      try { data = await r.json(); } catch (x) { /* 不是 JSON */ }
+      if (r.ok && data.ok !== false) { location.replace('/'); return; }
+      $('err').textContent = data.error || `發生錯誤（${r.status}），請稍後再試。`;
+    } catch (x) {
+      $('err').textContent = '連不到伺服器，請確認網路後再試一次。';
+    }
+    b.disabled = false;
+  });
+})();
+</script>
+</body>
+</html>

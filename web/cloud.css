@@ -83,23 +83,57 @@ select.cl-input { width: auto; max-width: min(360px, 60%); cursor: pointer; }
 #cl-micbar[hidden] { display: none; }
 .cl-micbar-ic svg { width: 22px; height: 22px; display: block; }
 .cl-micbar-txt { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#cl-micbar.hint { padding: 7px 18px 7px 14px; font-weight: 600; opacity: .9; }    /* 待命提示：說喚醒詞叫我 */
 
-/* 音樂卡（YouTube 播放器規定要看得到，至少 200×200） */
-#cl-music { position: fixed; right: 16px; bottom: max(16px, env(safe-area-inset-bottom)); z-index: 80; width: 232px; padding: 14px 14px 12px;
-  display: grid; grid-template-columns: 1fr auto; gap: 10px 8px; align-items: center;
-  background: rgba(255, 255, 255, .92); border: 1.5px solid #fff; border-radius: 24px; box-shadow: var(--shadow); }
+/* 音樂／影片卡（cloud-media.js）。影片模式：16:9 影片（YouTube 規定播放器要看得到，至少 200 px 高）；
+   只有聲音模式（data-view="audio"）：縮圖＋標題，比較小。右上角 × 關閉。 */
+#cl-music { position: fixed; right: 16px; bottom: max(16px, env(safe-area-inset-bottom)); z-index: 80; width: 388px; max-width: calc(100vw - 32px);
+  padding: 14px 14px 10px; display: flex; flex-direction: column; gap: 8px;
+  background: rgba(255, 255, 255, .94); border: 1.5px solid #fff; border-radius: 24px; box-shadow: var(--shadow); }
 #cl-music[hidden] { display: none; }
 body.cl-has-micbar #cl-music { bottom: 74px; }
-.cl-music-player { grid-column: 1 / -1; width: 200px; height: 200px; margin: 0 auto; border-radius: 14px; overflow: hidden; background: #1f2838; }
-.cl-music-player iframe, #cl-yt { display: block; width: 200px; height: 200px; border: 0; }
-.cl-music-info { min-width: 0; }
+.cl-mv { position: relative; width: 100%; aspect-ratio: 16 / 9; min-height: 200px; border-radius: 14px; overflow: hidden; background: #1f2838; }
+#cl-music[data-view="audio"] .cl-mv { display: none; }
+.cl-mv iframe, .cl-mv #cl-yt { position: absolute; inset: 0; display: block; width: 100%; height: 100%; border: 0; }
+.cl-mv iframe[hidden], .cl-mv #cl-yt[hidden] { display: none; }
+.cl-mx { position: absolute; top: -12px; right: -12px; z-index: 4; width: 38px; height: 38px; border-radius: 50%; border: 1.5px solid #fff; padding: 0; cursor: pointer;
+  display: flex; align-items: center; justify-content: center; color: #5d6f8a; background: radial-gradient(circle at 40% 30%, #ffffff, #eef1f6 75%);
+  box-shadow: 0 4px 12px rgba(60, 80, 120, .28); }
+.cl-mx svg { width: 18px; height: 18px; }
+.cl-mx:active { transform: scale(.94); }
+.cl-mtap { position: absolute; inset: 0; z-index: 3; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px;
+  border: 0; border-radius: 24px; cursor: pointer; font: inherit; font-size: 20px; font-weight: 800; letter-spacing: 1px; color: #fff;
+  background: rgba(24, 34, 54, .62); backdrop-filter: blur(2px); -webkit-backdrop-filter: blur(2px); }
+.cl-mtap[hidden] { display: none; }
+.cl-mtap-ic { width: 72px; height: 72px; border-radius: 50%; display: flex; align-items: center; justify-content: center; color: #2f6fc4;
+  background: rgba(255, 255, 255, .96); animation: clPulse 1.5s ease-in-out infinite; }
+.cl-mtap-ic svg { width: 34px; height: 34px; }
+@keyframes clPulse { 0%, 100% { transform: scale(1); box-shadow: 0 0 0 0 rgba(255, 255, 255, .55); } 50% { transform: scale(1.06); box-shadow: 0 0 0 16px rgba(255, 255, 255, 0); } }
+.cl-mrow { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.cl-mart { width: 56px; height: 56px; flex: none; border-radius: 12px; object-fit: cover; background: #1f2838; }
+.cl-mart[hidden] { display: none; }
+.cl-music-info { flex: 1; min-width: 0; }
 .cl-music-title { font-size: 15px; font-weight: 800; color: var(--ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.cl-music-state { font-size: 13px; color: var(--ink-3); margin-top: 1px; }
-.cl-music-btns { display: flex; gap: 6px; }
+.cl-music-state { font-size: 13px; color: var(--ink-3); margin-top: 1px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.cl-music-btns { display: flex; gap: 6px; flex: none; }
 .cl-icbtn { width: 38px; height: 38px; border-radius: 50%; border: 1.5px solid #fff; background: var(--c-primary); box-shadow: var(--c-shadow-sm);
-  color: var(--ink-2); cursor: pointer; display: flex; align-items: center; justify-content: center; padding: 0; }
+  color: var(--ink-2); cursor: pointer; display: flex; align-items: center; justify-content: center; padding: 0; font: inherit; font-weight: 800; }
 .cl-icbtn svg { width: 18px; height: 18px; }
 .cl-icbtn:active { transform: scale(.95); }
+.cl-icbtn.small { width: 32px; height: 32px; flex: none; font-size: 17px; line-height: 1; }
+.cl-mvol { display: flex; align-items: center; gap: 8px; }
+.cl-mvol input[type=range] { flex: 1; min-width: 0; accent-color: #3f86d8; cursor: pointer; }
+.cl-mpct { min-width: 42px; text-align: right; font-size: 13px; font-weight: 800; color: var(--ink-2); font-variant-numeric: tabular-nums; }
+.cl-mfoot { display: flex; align-items: center; gap: 8px; min-height: 22px; font-size: 12px; color: var(--ink-3); }
+.cl-mplat { flex: none; font-weight: 800; color: var(--ink-2); }
+.cl-mnote { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.cl-mfoot .cl-link { flex: none; font-size: 14px; font-weight: 700; padding: 2px 4px; }
+.cl-mfoot .cl-link[hidden] { display: none; }
+#cl-audio { display: none; }
+@media (max-width: 640px) {
+  #cl-music { left: 12px; right: 12px; width: auto; max-width: none; bottom: max(12px, env(safe-area-inset-bottom)); }
+  .cl-mx { top: -10px; right: -6px; }
+}
 
 /* 相機：要真的在播放才能擷取畫面，所以不用 display:none */
 #cl-video { position: fixed; left: 0; top: 0; width: 2px; height: 2px; opacity: 0; pointer-events: none; z-index: -1; }

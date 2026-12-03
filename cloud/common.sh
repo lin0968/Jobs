@@ -37,6 +37,14 @@ lc_die()  { lc_err "$*"; exit 1; }
 
 # ── 環境變數 ──────────────────────────────────────────────────────────────────
 lc_export_env() {
+    # 自己的設定（例如 Google 登入的 LOCALCHAT_GOOGLE_CLIENT_ID）：寫在 $DATA_DIR/cloud.env，一行一個「名稱=值」；
+    # 放在 /workspace 上，重開機、開機自動啟動都會帶入（見 README-cloud.md「登入方式」）
+    if [ -f "$DATA_DIR/cloud.env" ]; then
+        set -a
+        # shellcheck disable=SC1091
+        . "$DATA_DIR/cloud.env"
+        set +a
+    fi
     export LOCALCHAT_ENGINE="$ENGINE_DIR" LOCALCHAT_MODELS="$MODELS_DIR" LOCALCHAT_DATA="$DATA_DIR"
     export TZ="Asia/Taipei"                 # 所有使用者共用同一個時區
     export QT_QPA_PLATFORM="offscreen"      # 用到 Qt 但不顯示視窗

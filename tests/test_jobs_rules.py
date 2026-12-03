@@ -8,7 +8,7 @@ from datetime import datetime, timedelta
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
-from app.jobs import intents, timeparse  # noqa: E402
+from app.jobs import intents, places, timeparse  # noqa: E402
 from app.jobs.alarms import Alarms  # noqa: E402
 from app.jobs.home import DeviceError, Home  # noqa: E402
 from app.jobs.weather import describe_code, find_city, normalize  # noqa: E402
@@ -82,6 +82,14 @@ CASES = [
     ("返回", "back", {}), ("大聲一點", "volume", {"dir": "up"}), ("聲音小一點", "volume", {"dir": "down"}),
     ("靜音", "volume", {"dir": "mute"}), ("打開設定", "settings", {"open": True}), ("關閉設定", "settings", {"open": False}),
     ("沒事了", "end", {}), ("安靜", "stop_speaking", {}),
+    # 音量
+    ("調大音量", "volume", {"dir": "up"}), ("提高音量", "volume", {"dir": "up"}), ("把音量調大一點", "volume", {"dir": "up"}),
+    ("大聲點", "volume", {"dir": "up"}), ("聲音太小了", "volume", {"dir": "up"}), ("音量调大", "volume", {"dir": "up"}),
+    ("降低音量", "volume", {"dir": "down"}), ("調小音量", "volume", {"dir": "down"}), ("小聲點", "volume", {"dir": "down"}),
+    ("太大聲了", "volume", {"dir": "down"}), ("取消靜音", "volume", {"dir": "unmute"}), ("關掉聲音", "volume", {"dir": "mute"}),
+    ("音量調到最大", "volume", {"dir": "set", "level": 100}), ("音量調到最小", "volume", {"dir": "set", "level": 10}),
+    ("音量調到50", "volume", {"dir": "set", "level": 50}), ("把音量調到百分之三十", "volume", {"dir": "set", "level": 30}),
+    ("聲音開到七十", "volume", {"dir": "set", "level": 70}), ("音量調到5", "volume", {"dir": "set", "level": 50}),
     # 家電
     ("幫我打開客廳冷氣", "device", {"kind": "ac", "room": "客廳", "action": "on"}),
     ("客廳冷氣調到二十六度", "device", {"kind": "ac", "room": "客廳", "action": "set", "value": 26}),
@@ -113,6 +121,21 @@ CASES = [
     ("幫我整理會議紀錄", "minutes", {}),
     # 鬧鐘清單
     ("取消所有鬧鐘", "alarm_cancel", {}), ("我有哪些鬧鐘", "alarm_list", {}), ("幫我設鬧鐘", "alarm_need_time", {}),
+    # 附近美食
+    ("附近有什麼好吃的", "places", {"keyword": "", "place": None}), ("推薦附近美食", "places", {"keyword": "", "place": None}),
+    ("附近的餐廳", "places", {"keyword": "", "place": None}), ("附近有沒有咖啡廳", "places", {"keyword": "咖啡", "place": None}),
+    ("附近有沒有早餐", "places", {"keyword": "早餐", "place": None}), ("附近有沒有拉麵", "places", {"keyword": "拉麵", "place": None}),
+    ("台中車站附近美食", "places", {"keyword": "", "place": "台中車站"}),
+    ("幫我找高雄火車站附近的拉麵", "places", {"keyword": "拉麵", "place": "高雄火車站"}),
+    ("我在台北車站，附近有什麼好吃的？", "places", {"keyword": "", "place": "台北車站"}),
+    ("我家附近有什麼早餐店", "places", {"keyword": "早餐", "place": None}),
+    ("這附近哪裡可以吃飯", "places", {"keyword": "", "place": None}),
+    ("賈維斯，附近有沒有火鍋店", "places", {"keyword": "火鍋", "place": None}),
+    ("附近有什麼宵夜", "places", {"keyword": "宵夜", "place": None}),
+    ("推薦西門町一帶的美食", "places", {"keyword": "", "place": "西門町"}),
+    ("哪裡有好吃的牛肉麵", "places", {"keyword": "牛肉麵", "place": None}),
+    ("高雄哪裡有好吃的", "places", {"keyword": "", "place": "高雄"}),
+    ("幫我找咖啡廳", "places", {"keyword": "咖啡", "place": None}), ("推薦一家餐廳", "places", {"keyword": "", "place": None}),
 ]
 for text, kind, args in CASES:
     got = intents.match(text, ctx)
@@ -136,9 +159,12 @@ for text in ["播放周杰倫的晴天", "晴天是誰唱的", "你好嗎", "講
              "停止播放", "幫我查台積電股價", "冷知識", "推薦幾首歌", "我想去台北玩", "電動車有什麼優點",
              "鬧鐘是誰發明的", "報告寫好了嗎", "冷氣多少錢", "提醒是什麼意思", "天氣預報準不準啊", "寫報告有什麼技巧",
              "為什麼下雨前會很悶熱", "幫我研究一下太陽能產業，寫成一份完整的報告", "針對台灣少子化問題做個分析報告給我",
-             "今天好熱喔"]:
+             "今天好熱喔", "拉麵怎麼煮", "附近的拉麵好吃嗎", "推薦一部美食電影", "台灣有什麼好吃的", "牛排的熱量高嗎",
+             "我今天吃了拉麵", "附近有沒有加油站", "咖啡是誰發明的", "這家餐廳的歷史"]:
     got = intents.match(text, ctx)
     check(f"to model {text}", got and (got.kind, got.args), None)
+for text in ["播放大聲說愛你", "播放小聲的歌", "關閉影片", "聲音一點都不清楚"]:      # 歌名裡的「大聲」不是調音量
+    check(f"to model {text}", (lambda g: g and (g.kind, g.args))(intents.match(text, ctx)), None)
 # 沒有剛操作過冷氣的情境時，「弄涼」要有房間才算冷氣
 check("to model 把湯弄涼一點再喝", intents.match("把湯弄涼一點再喝", intents.Context(now=NOW)), None)
 
@@ -192,6 +218,35 @@ check("alarm too late skipped", al.due(NOW + timedelta(hours=4)), [])
 check("wx code", describe_code(2), ("晴時多雲", "partly"))
 check("wx normalize", normalize("臺北市"), "台北")
 check("wx find", find_city("明天墾丁會下雨嗎"), "墾丁")
+
+# ── 附近美食（不連網的部分） ──
+check("places kind 咖啡廳", places.resolve("咖啡廳")["label"], "咖啡")
+check("places kind 日本料理", places.resolve("日本料理")["label"], "日式")
+check("places kind generic", places.resolve("好吃的餐廳")["label"], "")
+check("places kind night", (places.resolve("宵夜")["label"], places.resolve("宵夜")["night"]), ("", True))
+check("places kind name", places.resolve("臭豆腐")["names"], ["臭豆腐"])
+THU = datetime(2026, 11, 26, 12, 0)                 # 星期四中午
+check("hours simple", places.open_now("Mo-Su 11:00-21:00", THU), True)
+check("hours closed day", places.open_now("Mo-We 11:00-21:00; Th off", THU), False)
+check("hours split", places.open_now("Mo-Fr 06:00-10:30,17:00-22:00", THU), False)
+check("hours past midnight", places.open_now("Mo-Su 18:00-02:00", datetime(2026, 11, 27, 1, 30)), True)
+check("hours 24/7", places.open_now("24/7", THU), True)
+check("hours unknown", places.open_now("sunrise-sunset", THU), None)
+check("hours today", places.today_hours("Mo-Fr 07:00-14:00; Sa,Su 08:00-15:00", THU), "07:00–14:00")
+check("dist m", places.distance_text(123), "120 公尺")
+check("dist km", places.distance_text(1530), "1.5 公里")
+fake = {"by": "city", "where": "高雄", "radius": 500, "spec": places.resolve(""), "items": [
+    {"name": "阿明小吃", "lat": 22.62, "lon": 120.30, "amenity": "fast_food", "cuisine": ["taiwanese"], "hours": "Mo-Su 10:00-20:00",
+     "address": "高雄市新興區中正三路1號", "dist": 180.0, "open": True},
+    {"name": "好咖啡", "lat": 22.63, "lon": 120.31, "amenity": "cafe", "cuisine": [], "hours": "", "address": "", "dist": 420.0, "open": None}]}
+shown = places.present(fake, "", THU)
+check("places overlay", (shown["overlay"]["kind"], len(shown["overlay"]["items"]), shown["overlay"]["items"][0]["kind"]),
+      ("list", 2, "台式"))
+check("places spoken", shown["spoken"], "我不知道你的位置，先用高雄市區找。高雄市區的美食，推薦：阿明小吃、好咖啡。畫面上列出 2 家。")
+check("places text names", "1. 阿明小吃（台式，180 公尺，營業中）" in shown["text"] and "2. 好咖啡（咖啡廳，420 公尺）" in shown["text"], True)
+check("places map url address", shown["overlay"]["items"][0]["url"].startswith("https://www.google.com/maps/search/?api=1&query="), True)
+check("places map url point", shown["overlay"]["items"][1]["url"].endswith("/@22.630000,120.310000,18z"), True)
+check("places none", places.present({**fake, "items": []}, "瀏覽器沒有允許取得位置")["overlay"]["kind"], "answer")
 
 total = len(TIMES) + len(CASES) + 60
 print("\n".join(failures) if failures else "all passed")

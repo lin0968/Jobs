@@ -7,7 +7,7 @@
 <title>登入・小賈維斯</title>
 <style>
   :root {
-    --ink: #26344a; --ink-2: #4a5b72; --ink-3: #6d7c91; --blue: #3f74c4; --red: #b8413f;
+    --ink: #26344a; --ink-2: #4a5b72; --ink-3: #6d7c91; --blue: #3f74c4; --red: #b8413f; --green: #2f7d4f;
     --shadow: 0 18px 40px rgba(70, 100, 150, .16), 0 2px 6px rgba(70, 100, 150, .10);
     --font: "Noto Sans TC", "Microsoft JhengHei UI", "Microsoft JhengHei", "PingFang TC", sans-serif;
   }
@@ -47,23 +47,90 @@
   .tabs { display: flex; gap: 4px; padding: 4px; margin-bottom: 18px; border-radius: 999px; background: rgba(255, 255, 255, .6); border: 1.5px solid #fff; }
   .tabs button { flex: 1; font: inherit; font-size: 16px; font-weight: 800; color: var(--ink-2); letter-spacing: 2px; padding: 9px 0; border: 0; border-radius: 999px; background: transparent; cursor: pointer; }
   .tabs button[aria-selected="true"] { color: var(--ink); background: linear-gradient(180deg, rgba(214, 233, 255, .98), rgba(176, 210, 250, .92)); box-shadow: 0 4px 10px rgba(70, 110, 170, .2); }
+  .tabs button:focus-visible, .linkbtn:focus-visible, .eye:focus-visible, .ghost:focus-visible, .go:focus-visible, .check input:focus-visible {
+    outline: 3px solid rgba(63, 116, 196, .45); outline-offset: 2px; }
   label { display: block; font-size: 15px; font-weight: 700; color: var(--ink-2); margin: 12px 0 6px; }
-  input {
+  label .opt { font-weight: 600; color: var(--ink-3); font-size: 13px; margin-left: 4px; }
+  input:not([type="checkbox"]) {
     font: inherit; font-size: 16px; color: var(--ink); width: 100%; height: 48px; padding: 0 14px; outline: none;
     background: rgba(255, 255, 255, .95); border: 1.5px solid rgba(150, 170, 200, .5); border-radius: 14px;
   }
   input:focus { border-color: var(--blue); box-shadow: 0 0 0 3px rgba(63, 116, 196, .15); }
+  input::placeholder { color: #a3aebd; }
+  input[aria-invalid="true"] { border-color: var(--red); }
+  .pw { position: relative; }
+  .pw input { padding-right: 52px; }
+  .eye { position: absolute; right: 4px; top: 4px; width: 44px; height: 40px; border: 0; border-radius: 11px; background: transparent;
+    color: var(--ink-3); cursor: pointer; display: flex; align-items: center; justify-content: center; }
+  .eye:hover { color: var(--ink); background: rgba(63, 116, 196, .08); }
+  .eye svg { width: 22px; height: 22px; display: block; }
   .hint { font-size: 13px; color: var(--ink-3); margin-top: 5px; line-height: 1.5; }
+  .hint.bad { color: var(--red); font-weight: 700; }
+  .match { min-height: 20px; font-size: 13px; font-weight: 800; margin-top: 5px; line-height: 1.5; }
+  .match.ok { color: var(--green); }
+  .match.bad { color: var(--red); }
+  .privacy { margin-top: 14px; padding: 12px 14px; border-radius: 16px; background: rgba(236, 243, 252, .8); border: 1.5px solid #fff;
+    font-size: 13px; line-height: 1.65; color: var(--ink-2); }
+  .privacy b { color: var(--ink); }
+  .check { display: flex; align-items: flex-start; gap: 10px; margin: 12px 0 0; font-size: 14px; font-weight: 700; color: var(--ink); line-height: 1.5; cursor: pointer; }
+  .check input { width: 20px; height: 20px; flex: none; margin-top: 1px; accent-color: var(--blue); cursor: pointer; }
+  .linkbtn { font: inherit; font-size: inherit; font-weight: 700; color: var(--blue); background: none; border: 0; padding: 0; cursor: pointer;
+    text-decoration: underline; text-underline-offset: 3px; }
   .error { min-height: 22px; margin-top: 14px; font-size: 15px; font-weight: 700; color: var(--red); line-height: 1.5; }
   .go {
     width: 100%; height: 56px; margin-top: 6px; font: inherit; font-size: 20px; font-weight: 900; letter-spacing: 6px; color: var(--ink); cursor: pointer;
     border: 2px solid #fff; border-radius: 28px; box-shadow: var(--shadow);
     background: linear-gradient(180deg, rgba(214, 233, 255, .98), rgba(176, 210, 250, .92));
   }
-  .go:active:not(:disabled) { transform: scale(.98); }
-  .go:disabled { opacity: .55; cursor: default; }
+  .go:active:not(:disabled), .ghost:active:not(:disabled) { transform: scale(.98); }
+  .go:disabled, .ghost:disabled { opacity: .55; cursor: default; }
+  .or { display: flex; align-items: center; gap: 12px; margin: 18px 0 14px; font-size: 13px; font-weight: 700; color: var(--ink-3); }
+  .or::before, .or::after { content: ""; flex: 1; height: 1.5px; background: rgba(150, 170, 200, .35); }
+  #alt-error { margin-top: 8px; min-height: 0; text-align: center; }
+  #google-box { display: flex; justify-content: center; min-height: 44px; margin-bottom: 10px; }
+  .ghost {
+    width: 100%; min-height: 50px; padding: 8px 14px; font: inherit; font-size: 16px; font-weight: 800; letter-spacing: 1px; color: var(--ink); cursor: pointer;
+    border: 2px solid #fff; border-radius: 25px; background: rgba(255, 255, 255, .7); box-shadow: 0 4px 12px rgba(70, 100, 150, .12);
+    display: flex; align-items: center; justify-content: center; gap: 8px; line-height: 1.35;
+  }
+  .ghost small { display: block; font-size: 12px; font-weight: 700; color: var(--ink-3); letter-spacing: 0; }
+  .ghost svg { width: 22px; height: 22px; flex: none; color: var(--blue); }
+  .fine { font-size: 12px; color: var(--ink-3); text-align: center; margin-top: 8px; line-height: 1.6; }
+  .preview { display: block; text-align: center; margin-top: 12px; font-size: 15px; font-weight: 700; color: var(--blue); text-underline-offset: 3px; }
+  .banner { margin-bottom: 14px; padding: 11px 14px; border-radius: 16px; background: rgba(255, 246, 222, .9); border: 1.5px solid #fff;
+    font-size: 14px; font-weight: 700; line-height: 1.6; color: #6b4e12; }
+  .banner a { color: var(--blue); }
+  .link-box { margin-top: 14px; padding: 12px 14px; border-radius: 16px; background: rgba(236, 243, 252, .9); border: 1.5px solid #fff; }
+  .link-box p { font-size: 14px; font-weight: 700; line-height: 1.6; color: var(--ink); margin-bottom: 4px; }
+  .link-box .go { height: 48px; font-size: 17px; letter-spacing: 2px; margin-top: 10px; }
   .note { width: min(420px, 100%); margin-top: 16px; font-size: 13px; line-height: 1.7; color: var(--ink-3); text-align: center; }
+  .note .linkbtn { font-weight: 700; }
   [hidden] { display: none !important; }
+  /* 隱私權說明（對話框） */
+  dialog { width: min(640px, calc(100% - 24px)); max-height: min(86vh, 860px); margin: auto; padding: 0; border: 2px solid #fff; border-radius: 26px;
+    background: rgba(255, 255, 255, .97); color: var(--ink); box-shadow: var(--shadow); overflow: hidden; }
+  dialog[open] { display: flex; flex-direction: column; }
+  dialog::backdrop { background: rgba(38, 52, 74, .35); backdrop-filter: blur(3px); -webkit-backdrop-filter: blur(3px); }
+  .dlg-head { display: flex; align-items: center; gap: 10px; padding: 18px 20px 10px; border-bottom: 1.5px solid rgba(150, 170, 200, .25); }
+  .dlg-head h2 { flex: 1; font-size: 20px; font-weight: 900; letter-spacing: 1px; }
+  .dlg-x { width: 40px; height: 40px; border: 0; border-radius: 50%; background: rgba(63, 116, 196, .08); color: var(--ink-2); font-size: 22px; cursor: pointer; }
+  .dlg-body { overflow: auto; padding: 14px 22px 8px; font-size: 15px; line-height: 1.75; color: var(--ink); }
+  .dlg-body h3 { font-size: 16px; font-weight: 900; margin: 16px 0 6px; color: var(--ink); }
+  .dlg-body h3:first-of-type { margin-top: 4px; }
+  .dlg-body ul { padding-left: 1.3em; }
+  .dlg-body li { margin: 3px 0; }
+  .dlg-body .meta { font-size: 13px; color: var(--ink-3); }
+  .dlg-foot { padding: 12px 20px 18px; border-top: 1.5px solid rgba(150, 170, 200, .25); }
+  .dlg-foot .go { height: 50px; font-size: 18px; letter-spacing: 3px; margin: 0; }
+  @media (max-width: 420px) {
+    body { padding: 18px 12px; justify-content: flex-start; }
+    .brand { font-size: 32px; margin-bottom: 12px; }
+    .card { padding: 22px 18px 20px; border-radius: 26px; }
+    .head { margin-bottom: 16px; }
+    .orb { width: 54px; height: 54px; }
+    .title { font-size: 25px; }
+    .dlg-body { padding: 12px 16px 6px; font-size: 14.5px; }
+  }
 </style>
 </head>
 <body>
@@ -73,87 +140,475 @@
     <div class="orb" aria-hidden="true"></div>
     <div><div class="title">小賈維斯</div><div class="sub">雲端版・語音助理</div></div>
   </div>
-  <div class="tabs" role="tablist">
-    <button type="button" role="tab" id="tab-login" aria-selected="true">登入</button>
-    <button type="button" role="tab" id="tab-register" aria-selected="false">註冊</button>
+  <div class="banner" id="guest-banner" hidden></div>
+  <div class="tabs" role="tablist" aria-label="登入或註冊">
+    <button type="button" role="tab" id="tab-login" aria-selected="true" aria-controls="form">登入</button>
+    <button type="button" role="tab" id="tab-register" aria-selected="false" aria-controls="form">註冊</button>
   </div>
   <form id="form" novalidate>
-    <label for="user">帳號名稱</label>
-    <input id="user" name="username" autocomplete="username" autocapitalize="off" spellcheck="false" maxlength="32" required>
+    <label for="user" id="user-label">帳號名稱或 Email</label>
+    <input id="user" name="username" autocomplete="username" autocapitalize="off" spellcheck="false" maxlength="254" required aria-describedby="user-hint">
     <div class="hint" id="user-hint" hidden>2～32 個字，可以用中英文、數字、底線和減號。</div>
-    <label for="pass">密碼</label>
-    <input id="pass" name="password" type="password" autocomplete="current-password" maxlength="128" required>
-    <div class="hint" id="pass-hint" hidden>至少 6 個字。</div>
-    <div id="pass2-box" hidden>
-      <label for="pass2">再輸入一次密碼</label>
-      <input id="pass2" type="password" autocomplete="new-password" maxlength="128">
+
+    <div class="reg" hidden>
+      <label for="email">Email</label>
+      <input id="email" name="email" type="email" inputmode="email" autocomplete="email" autocapitalize="off" spellcheck="false" maxlength="254" aria-describedby="email-hint">
+      <div class="hint" id="email-hint">可以用 Email 登入；不會寄送廣告信。</div>
+
+      <label for="phone">手機號碼<span class="opt" id="phone-opt">（選填）</span></label>
+      <input id="phone" name="phone" type="tel" inputmode="tel" autocomplete="tel" maxlength="24" placeholder="例如 0912345678" aria-describedby="phone-hint">
+      <div class="hint" id="phone-hint">台灣手機 09 開頭 10 碼；其他國家請加國碼，例如 +81 90…</div>
     </div>
+
+    <label for="pass">密碼</label>
+    <div class="pw">
+      <input id="pass" name="password" type="password" autocomplete="current-password" maxlength="128" required aria-describedby="pass-hint">
+      <button type="button" class="eye" data-for="pass" aria-controls="pass" aria-pressed="false" aria-label="顯示密碼" title="顯示密碼"></button>
+    </div>
+    <div class="hint" id="pass-hint" hidden>至少 6 個字。</div>
+
+    <div class="reg" hidden>
+      <label for="pass2">再輸入一次密碼</label>
+      <div class="pw">
+        <input id="pass2" name="password2" type="password" autocomplete="new-password" maxlength="128" aria-describedby="match">
+        <button type="button" class="eye" data-for="pass2" aria-controls="pass2" aria-pressed="false" aria-label="顯示密碼" title="顯示密碼"></button>
+      </div>
+      <div class="match" id="match" aria-live="polite"></div>
+
+      <div class="privacy" id="privacy-summary">
+        <b>資料保密重點：</b>密碼經 scrypt 雜湊後才儲存；對話紀錄只放在伺服器記憶體、不寫入硬碟；聲音不存成錄音檔，聲紋只存特徵數字；
+        語音辨識和 AI 都在我們自己的伺服器上執行；不出售你的資料。
+        <button type="button" class="linkbtn open-privacy">閱讀完整說明</button>
+      </div>
+      <label class="check"><input type="checkbox" id="agree" aria-labelledby="agree-text"> <span id="agree-text">我已閱讀並同意<button type="button" class="linkbtn open-privacy">「隱私權與資料保密說明」</button></span></label>
+    </div>
+
     <div class="error" id="error" role="alert"></div>
     <button class="go" id="go" type="submit">登入</button>
   </form>
+
+  <div class="link-box" id="link-box" hidden>
+    <p id="link-text"></p>
+    <label for="link-pass">那個帳號的密碼</label>
+    <div class="pw">
+      <input id="link-pass" type="password" autocomplete="current-password" maxlength="128">
+      <button type="button" class="eye" data-for="link-pass" aria-controls="link-pass" aria-pressed="false" aria-label="顯示密碼" title="顯示密碼"></button>
+    </div>
+    <button class="go" id="link-go" type="button">連結並登入</button>
+    <p class="fine"><button type="button" class="linkbtn" id="link-cancel">取消</button></p>
+  </div>
+
+  <div id="alt">
+    <div class="or" id="or">或</div>
+    <div id="google-box" hidden></div>
+    <button type="button" class="ghost" id="guest" aria-labelledby="guest-label" hidden>
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4h14a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2h-6l-5 4v-4H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><path d="M8 10.5h8M8 13.5h5" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+      <span id="guest-label">免註冊體驗，立即試用 <span id="guest-turns">3</span> 次對話<small>不用填資料，體驗帳號 <span id="guest-hours">24</span> 小時後自動刪除</small></span>
+    </button>
+    <div class="error" id="alt-error" role="alert"></div>
+    <p class="fine" id="alt-fine" hidden>使用<span id="alt-what">Google 登入或免註冊體驗</span>，即表示你同意<button type="button" class="linkbtn open-privacy">「隱私權與資料保密說明」</button>。</p>
+    <a class="preview" href="preview.html">先看操作預覽 →</a>
+  </div>
 </main>
-<p class="note">這是測試中的服務。登入後，網頁會使用你的麥克風（以及你允許的相機），聲音和畫面會傳到伺服器上辨識與處理，不是在你的電腦上。請不要說出敏感的個人資料。</p>
+<p class="note">這是測試中的服務。登入後，網頁會使用你的麥克風（以及你允許的相機），聲音和畫面會傳到伺服器上辨識與處理，不是在你的電腦上。請不要說出敏感的個人資料。
+  <button type="button" class="linkbtn open-privacy">隱私權與資料保密說明</button></p>
+
+<dialog id="privacy" aria-labelledby="privacy-title">
+  <div class="dlg-head">
+    <h2 id="privacy-title">隱私權與資料保密說明</h2>
+    <button type="button" class="dlg-x" id="privacy-x" aria-label="關閉">×</button>
+  </div>
+  <div class="dlg-body" tabindex="0">
+    <p class="meta">適用於「小賈維斯雲端版」（測試中的服務）。最後更新：2026 年 12 月 3 日。</p>
+
+    <h3>一、我們收集哪些資料</h3>
+    <ul>
+      <li><b>帳號資料：</b>帳號名稱、Email、手機號碼（選填）、密碼（只存雜湊值，見第三節）。
+        用 Google 登入時，我們只取得 Google 帳號的 Email、名稱和一組帳號識別碼，拿不到你的 Google 密碼。
+        免註冊體驗不需要填任何資料。</li>
+      <li><b>麥克風的聲音：</b>你按「開始使用」並允許麥克風後，聲音會持續傳到伺服器；平常只用來偵測喚醒詞，
+        叫醒之後才會把你說的話辨識成文字。<b>聲音不會存成錄音檔。</b></li>
+      <li><b>相機畫面：</b>只有你開啟相機時才會傳送。伺服器只在記憶體裡保留最新的一張，用來讓 AI 看，不會存檔。</li>
+      <li><b>對話紀錄：</b>你打字或說的話、AI 的回覆，只保留在伺服器的記憶體裡（最多 200 則），不會寫進硬碟；
+        開新對話、所有分頁關閉超過 30 分鐘，或伺服器重新啟動後就會消失。</li>
+      <li><b>存在你帳號資料夾裡的資料：</b>設定（例如城市、你自訂的 AI 指示）、你要求「記住」的事、使用者名稱與介紹、喚醒詞、
+        聲紋（只存一串特徵數字，無法還原成聲音）、鬧鐘與提醒、示範用家電的狀態、做好的研究報告與會議紀錄
+        （會議紀錄只存 AI 整理好的內容，不存你貼上的原文）。</li>
+      <li><b>位置：</b>只有你問「附近」的店家時，瀏覽器才會詢問你是否允許提供位置，並只取一次（不會在背景追蹤）。
+        伺服器只在記憶體裡保留 10 分鐘，不會存檔。</li>
+      <li><b>裝置狀態：</b>電量、是否充電、是否連線，只用來顯示在畫面上，不存檔。</li>
+      <li><b>瀏覽器裡的資料：</b>登入用的 Cookie；另外瀏覽器會在你的裝置上記住上次的帳號名稱、音量和選用的麥克風／喇叭／相機。
+        我們沒有使用任何廣告或流量分析工具。</li>
+    </ul>
+
+    <h3>二、資料怎麼使用</h3>
+    <ul>
+      <li>語音辨識、AI 模型、語音朗讀都在我們自己的伺服器上執行，<b>你的對話不會送給其他 AI 公司</b>。</li>
+      <li>部分功能需要外部服務，送出的只有完成功能所需的內容，不含你的帳號資料：
+        <ul>
+          <li>網路搜尋、研究報告：AI 產生的搜尋關鍵字會送到 DuckDuckGo。</li>
+          <li>天氣：城市的經緯度（或你問的地名）會送到 Open-Meteo。</li>
+          <li>查附近的店家：你的位置（經緯度）或你說的地名，會送到 OpenStreetMap 地圖資料的公開查詢服務（Nominatim、Overpass）。</li>
+          <li>播放音樂、影片：伺服器用歌名或關鍵字到影音平台（YouTube、Bilibili、優酷）搜尋；用影片播放時，你的瀏覽器會直接連到該平台的播放器；只播聲音時由伺服器代為取得音訊再轉給你。</li>
+          <li>Google 登入：登入頁會從 Google 載入登入按鈕；按下按鈕後由 Google 處理登入。</li>
+        </ul></li>
+      <li>伺服器架設在第三方雲端主機服務（RunPod）上。</li>
+      <li>目前服務不會寄送 Email 或簡訊。Email 用來登入和辨識帳號；手機號碼只在需要聯絡你時使用。</li>
+    </ul>
+
+    <h3>三、保護措施</h3>
+    <ul>
+      <li>密碼用 scrypt 加上每個帳號不同的隨機鹽值雜湊後才儲存，任何人（包括管理者）都看不到密碼原文。</li>
+      <li>登入狀態是隨機產生的憑證，放在設定為 HttpOnly（網頁程式讀不到）、SameSite=Lax 的 Cookie，
+        經 HTTPS 連線時再加上 Secure；最長保留 30 天（免註冊體驗 24 小時），登出後立即失效。</li>
+      <li>透過 HTTPS 網址使用時，你的瀏覽器到主機之間的傳輸會加密（由主機服務商的 HTTPS 代理處理）。</li>
+      <li>每個帳號的資料放在各自的資料夾，伺服器依登入狀態只讀寫你自己的資料，其他使用者看不到。</li>
+      <li>登入失敗太多次會暫停 10 分鐘；註冊和免註冊體驗也有次數限制。</li>
+      <li>伺服器的紀錄檔主要記錄錯誤與運作狀態（可能含帳號名稱與錯誤訊息，例如查不到天氣的地名），不記錄對話內容。</li>
+      <li>請注意：除了密碼以外，存在伺服器上的資料沒有另外加密，主機管理者在技術上看得到。</li>
+    </ul>
+
+    <h3>四、我們不會做的事</h3>
+    <ul>
+      <li>不出售、不出租你的資料，也不用來投放廣告。</li>
+      <li>除了第二節列出的服務以外，不會把你的資料提供給其他人，法律要求的情況除外。</li>
+    </ul>
+
+    <h3>五、保存期間與刪除</h3>
+    <ul>
+      <li>免註冊體驗的帳號和資料：24 小時後，或登出後，自動刪除。體驗中註冊的話，資料會保留到你的新帳號。</li>
+      <li>一般帳號的資料：保存到你要求刪除，或服務結束為止。設定頁可以自己刪除記憶、聲紋、使用者資料和報告；
+        要刪除整個帳號，請聯絡提供這個網址給你的服務管理者，我們會刪除帳號和帳號資料夾。</li>
+    </ul>
+
+    <h3>六、測試中的服務</h3>
+    <ul>
+      <li>服務可能隨時中斷或重設。請不要說出或輸入敏感的個人資料（例如身分證字號、密碼、信用卡號、病歷）。</li>
+      <li>這份說明如果有變更，會更新在這個頁面。</li>
+    </ul>
+  </div>
+  <div class="dlg-foot"><button type="button" class="go" id="privacy-ok">我知道了</button></div>
+</dialog>
+
 <script>
 (() => {
   'use strict';
   const $ = (id) => document.getElementById(id);
+  const EYE = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><circle cx="12" cy="12" r="3" fill="none" stroke="currentColor" stroke-width="2"/></svg>';
+  const EYE_OFF = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3.6-7 10-7c2 0 3.8.7 5.3 1.7M22 12s-3.6 7-10 7c-2 0-3.8-.7-5.3-1.7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><path d="M9.9 9.9a3 3 0 0 0 4.2 4.2" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><path d="M4 4l16 16" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>';
+  const NAME_RE = /^[\p{L}\p{N}_-]+$/u;
+  const EMAIL_RE = /^[A-Za-z0-9.!#$%&'*+/=?^_`{|}~-]{1,64}@[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?(?:\.[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?)+$/;
   let mode = 'login';
-  // 已經登入：直接回主畫面
-  fetch('/api/me', { credentials: 'same-origin' }).then((r) => { if (r.ok) location.replace('/'); }).catch(() => {});
-  try { const last = localStorage.getItem('lc.lastUser'); if (last) $('user').value = last; } catch (e) { /* 無痕模式 */ }
+  let cfg = { google_client_id: '', guest: false, guest_turns: 3, guest_hours: 24, phone_required: false };
+  let me = null;                 // 目前登入的帳號（訪客體驗中會停在這頁）
+  let pendingCredential = '';    // Google 登入要連結既有帳號時，先留著 ID token 等使用者輸入密碼
+  const busyButtons = new Set();
 
+  // ── 已經登入？正式帳號直接回主畫面；訪客留在這頁（註冊後保留體驗時的資料） ──
+  fetch('/api/me', { credentials: 'same-origin' }).then((r) => (r.ok ? r.json() : null)).then((m) => {
+    if (!m) return;
+    if (!m.guest) { location.replace('/'); return; }
+    me = m;
+    const b = $('guest-banner');
+    const left = Number(m.remaining) || 0;
+    b.innerHTML = `你正在使用免註冊體驗（${left > 0 ? `還可以對話 ${left} 次` : '免費對話已經用完了'}）。`
+      + '現在註冊，體驗時的設定和對話會保留到新帳號。<a href="/">回到體驗</a>';
+    b.hidden = false;
+    $('guest').hidden = true;
+    updateAlt();
+    if (location.hash !== '#login') setMode('register');
+  }).catch(() => {});
+  try { const last = localStorage.getItem('lc.lastUser'); if (last && !/^訪客-/.test(last)) $('user').value = last; } catch (e) { /* 無痕模式 */ }
+
+  // ── 小眼睛：顯示／隱藏密碼 ──
+  document.querySelectorAll('.eye').forEach((b) => {
+    b.innerHTML = EYE;
+    b.addEventListener('click', () => {
+      const input = $(b.dataset.for);
+      const show = input.type === 'password';
+      input.type = show ? 'text' : 'password';
+      b.innerHTML = show ? EYE_OFF : EYE;
+      b.setAttribute('aria-pressed', String(show));
+      b.setAttribute('aria-label', show ? '隱藏密碼' : '顯示密碼');
+      b.title = show ? '隱藏密碼' : '顯示密碼';
+    });
+  });
+  function hidePasswords() {
+    document.querySelectorAll('.eye[aria-pressed="true"]').forEach((b) => b.click());
+  }
+
+  // ── 登入／註冊切換 ──
   function setMode(m) {
     mode = m;
+    if (!$('link-box').hidden) closeLink();
     $('tab-login').setAttribute('aria-selected', m === 'login');
     $('tab-register').setAttribute('aria-selected', m === 'register');
     $('go').textContent = m === 'login' ? '登入' : '註冊';
-    $('pass2-box').hidden = m === 'login';
+    document.querySelectorAll('.reg').forEach((el) => { el.hidden = m === 'login'; });
+    $('user-label').textContent = m === 'login' ? '帳號名稱或 Email' : '帳號名稱';
+    $('user').autocomplete = 'username';
+    $('user').maxLength = m === 'login' ? 254 : 32;
     $('user-hint').hidden = $('pass-hint').hidden = m === 'login';
     $('pass').autocomplete = m === 'login' ? 'current-password' : 'new-password';
-    $('error').textContent = '';
-    ($('user').value ? $('pass') : $('user')).focus();
+    $('error').textContent = $('alt-error').textContent = '';
+    clearInvalid();
+    hidePasswords();
+    renderGoogle();
+    const u = $('user').value;
+    if (m === 'register' && u.includes('@')) $('user').value = '';   // 登入時打的是 Email：註冊要另外取帳號名稱
+    (($('user').value && m === 'login') ? $('pass') : $('user')).focus({ preventScroll: true });
   }
   $('tab-login').onclick = () => setMode('login');
   $('tab-register').onclick = () => setMode('register');
+  document.querySelector('.tabs').addEventListener('keydown', (e) => {     // 左右鍵切換分頁
+    if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
+    e.preventDefault();
+    setMode(mode === 'login' ? 'register' : 'login');
+    $(mode === 'login' ? 'tab-login' : 'tab-register').focus();
+  });
   if (location.hash === '#register') setMode('register');
+
+  // ── 欄位檢查 ──
+  function clearInvalid() {
+    document.querySelectorAll('[aria-invalid="true"]').forEach((el) => el.removeAttribute('aria-invalid'));
+    $('email-hint').classList.remove('bad');
+    $('phone-hint').classList.remove('bad');
+    $('email-hint').textContent = '可以用 Email 登入；不會寄送廣告信。';
+    $('phone-hint').textContent = '台灣手機 09 開頭 10 碼；其他國家請加國碼，例如 +81 90…';
+  }
+  function emailError(v) {
+    v = v.trim();
+    if (!v) return '請輸入 Email。';
+    if (v.length > 254 || v.includes('..') || !EMAIL_RE.test(v)) return 'Email 格式不對，請再檢查一次（例如 name@example.com）。';
+    return '';
+  }
+  function phoneError(v) {        // 規則同伺服器（cloud/accounts.py normalize_phone）
+    let raw = v.trim().replace(/[\s\-().]/g, '');
+    if (!raw) return cfg.phone_required ? '請輸入手機號碼。' : '';
+    if (raw.startsWith('00')) raw = '+' + raw.slice(2);
+    if (/^09\d{8}$/.test(raw)) return '';
+    if (raw.startsWith('+886')) {
+      let rest = raw.slice(4);
+      if (rest.startsWith('0')) rest = rest.slice(1);
+      return /^9\d{8}$/.test(rest) ? '' : '台灣手機號碼是 09 開頭的 10 碼（例如 0912345678）。';
+    }
+    if (/^\+[1-9]\d{7,14}$/.test(raw)) return '';
+    return '手機號碼格式不對：台灣手機請填 09 開頭的 10 碼，其他國家請加國碼（例如 +81…）。';
+  }
+  function showFieldError(id, msg) {
+    const input = $(id), hint = $(id + '-hint');
+    if (msg) { input.setAttribute('aria-invalid', 'true'); hint.textContent = msg; hint.classList.add('bad'); }
+    else { input.removeAttribute('aria-invalid'); hint.classList.remove('bad'); }
+  }
+  $('email').addEventListener('blur', () => { if ($('email').value.trim()) showFieldError('email', emailError($('email').value)); });
+  $('email').addEventListener('input', () => { if ($('email').getAttribute('aria-invalid')) showFieldError('email', emailError($('email').value)); });
+  $('phone').addEventListener('blur', () => { if ($('phone').value.trim()) showFieldError('phone', phoneError($('phone').value)); else if (!cfg.phone_required) clearPhone(); });
+  $('phone').addEventListener('input', () => { if ($('phone').getAttribute('aria-invalid')) showFieldError('phone', phoneError($('phone').value)); });
+  function clearPhone() { $('phone').removeAttribute('aria-invalid'); $('phone-hint').classList.remove('bad'); }
+
+  // ── 兩次密碼比對（即時） ──
+  function updateMatch() {
+    const a = $('pass').value, b = $('pass2').value, el = $('match');
+    if (!b) { el.textContent = ''; el.className = 'match'; $('pass2').removeAttribute('aria-invalid'); return true; }
+    const same = a === b;
+    el.textContent = same ? '✓ 兩次輸入的密碼一致' : '✗ 兩次輸入的密碼不一致';
+    el.className = 'match ' + (same ? 'ok' : 'bad');
+    if (same) $('pass2').removeAttribute('aria-invalid'); else $('pass2').setAttribute('aria-invalid', 'true');
+    return same;
+  }
+  $('pass').addEventListener('input', () => { if (mode === 'register') updateMatch(); });
+  $('pass2').addEventListener('input', updateMatch);
+
+  // ── 送出 ──
+  async function post(path, body) {
+    const r = await fetch(path, { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body || {}) });
+    let data = {};
+    try { data = await r.json(); } catch (x) { /* 不是 JSON */ }
+    return { r, data };
+  }
+  function failText(r, data) {
+    return data.error || (r.status === 429 ? '嘗試太多次了，請稍後再試。' : `發生錯誤（${r.status}），請稍後再試。`);
+  }
+  function done(user) {
+    try { if (user && !/^訪客-/.test(user)) localStorage.setItem('lc.lastUser', user); } catch (x) { /* 無痕模式 */ }
+    location.replace('/');
+  }
+  function fail(el, focus, msg) {
+    $('error').textContent = msg;
+    if (el) el.setAttribute('aria-invalid', 'true');
+    (focus || el) && (focus || el).focus();
+  }
 
   $('form').addEventListener('submit', async (e) => {
     e.preventDefault();
     const username = $('user').value.trim();
     const password = $('pass').value;
-    const err = $('error');
-    err.textContent = '';
-    if (!username) { err.textContent = '請輸入帳號名稱。'; $('user').focus(); return; }
-    if (!password) { err.textContent = '請輸入密碼。'; $('pass').focus(); return; }
+    $('error').textContent = '';
+    clearInvalid();
+    if (!username) return fail($('user'), null, mode === 'login' ? '請輸入帳號名稱或 Email。' : '請輸入帳號名稱。');
+    const body = { username, password };
     if (mode === 'register') {
-      if (username.length < 2 || username.length > 32 || !/^[\p{L}\p{N}_-]+$/u.test(username)) {
-        err.textContent = '帳號名稱要 2～32 個字，只能用中英文、數字、底線和減號。'; $('user').focus(); return;
+      if (username.length < 2 || username.length > 32 || !NAME_RE.test(username)) {
+        return fail($('user'), null, '帳號名稱要 2～32 個字，只能用中英文、數字、底線和減號。');
       }
-      if (password.length < 6) { err.textContent = '密碼至少要 6 個字。'; $('pass').focus(); return; }
-      if (password !== $('pass2').value) { err.textContent = '兩次輸入的密碼不一樣。'; $('pass2').focus(); return; }
+      if (/^訪客/.test(username)) return fail($('user'), null, '帳號名稱不能用「訪客」開頭，請換一個。');
+      const em = emailError($('email').value), pe = phoneError($('phone').value);
+      showFieldError('email', em);
+      showFieldError('phone', pe);
+      if (em) return fail($('email'), null, em);
+      if (pe) return fail($('phone'), null, pe);
+      if (password.length < 6) return fail($('pass'), null, '密碼至少要 6 個字。');
+      if (!$('pass2').value) return fail($('pass2'), null, '請再輸入一次密碼。');
+      if (!updateMatch()) return fail($('pass2'), null, '兩次輸入的密碼不一樣，請再確認。');
+      if (!$('agree').checked) return fail(null, $('agree'), '請先閱讀並勾選同意「隱私權與資料保密說明」。');
+      Object.assign(body, { email: $('email').value.trim(), phone: $('phone').value.trim(), agree: true });
+    } else if (!password) {
+      return fail($('pass'), null, '請輸入密碼。');
     }
     const go = $('go');
     go.disabled = true;
     go.textContent = mode === 'login' ? '登入中…' : '註冊中…';
     try {
-      const r = await fetch(mode === 'login' ? '/api/login' : '/api/register', {
-        method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ username, password }),
-      });
-      let data = {};
-      try { data = await r.json(); } catch (x) { /* 不是 JSON */ }
-      if (r.ok && data.ok !== false) {
-        try { localStorage.setItem('lc.lastUser', data.user || username); } catch (x) { /* 無痕模式 */ }
-        location.replace('/');
-        return;
+      const { r, data } = await post(mode === 'login' ? '/api/login' : '/api/register', body);
+      if (r.ok && data.ok !== false) return done(data.user || username);
+      const msg = failText(r, data);
+      $('error').textContent = msg;
+      if (mode === 'register') {               // 伺服器說哪個欄位有問題就標出來
+        if (/Email/.test(msg)) { showFieldError('email', msg); $('email').focus(); }
+        else if (/手機/.test(msg)) { showFieldError('phone', msg); $('phone').focus(); }
+        else if (/名稱/.test(msg)) { $('user').setAttribute('aria-invalid', 'true'); $('user').focus(); }
       }
-      err.textContent = data.error || (r.status === 429 ? '嘗試太多次了，請稍後再試。' : `發生錯誤（${r.status}），請稍後再試。`);
     } catch (x) {
-      err.textContent = '連不到伺服器，請確認網路後再試一次。';
+      $('error').textContent = '連不到伺服器，請確認網路後再試一次。';
     }
     go.disabled = false;
     go.textContent = mode === 'login' ? '登入' : '註冊';
   });
+
+  // ── 隱私權說明 ──
+  const dlg = $('privacy');
+  document.querySelectorAll('.open-privacy').forEach((b) => b.addEventListener('click', (e) => {
+    e.preventDefault();
+    if (typeof dlg.showModal === 'function') dlg.showModal(); else dlg.setAttribute('open', '');
+    dlg.querySelector('.dlg-body').scrollTop = 0;
+  }));
+  const closeDlg = () => { if (dlg.open) dlg.close ? dlg.close() : dlg.removeAttribute('open'); };
+  $('privacy-x').onclick = closeDlg;
+  $('privacy-ok').onclick = closeDlg;
+  dlg.addEventListener('click', (e) => { if (e.target === dlg) closeDlg(); });       // 點外面關閉
+
+  // ── 免註冊體驗 ──
+  $('guest').addEventListener('click', async () => {
+    const b = $('guest');
+    b.disabled = true;
+    $('alt-error').textContent = '';
+    try {
+      const { r, data } = await post('/api/guest');
+      if (r.ok && data.ok !== false) return done('');
+      $('alt-error').textContent = failText(r, data);
+    } catch (x) {
+      $('alt-error').textContent = '連不到伺服器，請確認網路後再試一次。';
+    }
+    b.disabled = false;
+  });
+
+  // ── Google 登入（有設定 LOCALCHAT_GOOGLE_CLIENT_ID 才顯示） ──
+  let gisLoading = null;
+  function loadGis() {
+    if (window.google && google.accounts && google.accounts.id) return Promise.resolve();
+    if (gisLoading) return gisLoading;
+    gisLoading = new Promise((resolve, reject) => {
+      const s = document.createElement('script');
+      s.src = 'https://accounts.google.com/gsi/client';
+      s.async = true;
+      s.onload = resolve;
+      s.onerror = () => { gisLoading = null; reject(new Error('gsi')); };
+      document.head.appendChild(s);
+    });
+    return gisLoading;
+  }
+  let gisReady = false;
+  async function renderGoogle() {
+    const box = $('google-box');
+    if (!cfg.google_client_id) { box.hidden = true; return; }
+    box.hidden = false;
+    try { await loadGis(); } catch (e) { box.hidden = true; updateAlt(); return; }
+    if (!gisReady) {
+      google.accounts.id.initialize({ client_id: cfg.google_client_id, callback: onGoogle, ux_mode: 'popup',
+        context: 'signin', itp_support: true, cancel_on_tap_outside: true });
+      gisReady = true;
+    }
+    box.innerHTML = '';
+    const width = Math.max(200, Math.min(400, Math.floor(box.clientWidth || 300)));
+    google.accounts.id.renderButton(box, { type: 'standard', theme: 'outline', size: 'large', shape: 'pill',
+      text: mode === 'register' ? 'signup_with' : 'signin_with', logo_alignment: 'left', width, locale: 'zh-TW' });
+    updateAlt();
+  }
+  async function onGoogle(resp) {
+    $('alt-error').textContent = '';
+    pendingCredential = (resp && resp.credential) || '';
+    if (!pendingCredential) { $('alt-error').textContent = 'Google 登入沒有完成，請再試一次。'; return; }
+    await sendGoogle();
+  }
+  async function sendGoogle(password) {
+    try {
+      const { r, data } = await post('/api/google', password ? { credential: pendingCredential, password } : { credential: pendingCredential });
+      if (r.ok && data.ok !== false) { pendingCredential = ''; return done(data.user); }
+      if (r.status === 409 && data.link) {       // 同 Email 已經用密碼註冊過：輸入那個帳號的密碼來連結
+        $('link-text').textContent = data.error;
+        $('link-box').hidden = false;
+        $('form').hidden = $('alt').hidden = true;
+        $('link-pass').value = '';
+        $('link-pass').focus();
+        return;
+      }
+      if (password && r.status === 401 && !/Google/.test(data.error || '')) {
+        $('link-text').textContent = '密碼不對，請再試一次。';
+        $('link-pass').focus();
+        return;
+      }
+      closeLink();
+      $('alt-error').textContent = failText(r, data);
+    } catch (x) {
+      $('alt-error').textContent = '連不到伺服器，請確認網路後再試一次。';
+    }
+  }
+  function closeLink() {
+    $('link-box').hidden = true;
+    $('form').hidden = $('alt').hidden = false;
+    pendingCredential = '';
+  }
+  $('link-go').addEventListener('click', async () => {
+    const pw = $('link-pass').value;
+    if (!pw) { $('link-pass').focus(); return; }
+    $('link-go').disabled = true;
+    await sendGoogle(pw);
+    $('link-go').disabled = false;
+  });
+  $('link-pass').addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); $('link-go').click(); } });
+  $('link-cancel').onclick = closeLink;
+
+  function updateAlt() {
+    const g = !$('google-box').hidden, guest = !$('guest').hidden;
+    $('or').hidden = !(g || guest);
+    $('alt-fine').hidden = !(g || guest);
+    $('alt-what').textContent = g && guest ? 'Google 登入或免註冊體驗' : g ? 'Google 登入' : '免註冊體驗';
+  }
+
+  // ── 網站設定：Google 登入、免註冊體驗、手機是否必填 ──
+  fetch('/api/config', { credentials: 'same-origin' }).then((r) => (r.ok ? r.json() : null)).then((c) => {
+    if (!c) return;
+    cfg = { ...cfg, ...c };
+    $('guest-turns').textContent = cfg.guest_turns;
+    $('guest-hours').textContent = cfg.guest_hours;
+    $('guest').hidden = !cfg.guest || !!(me && me.guest);
+    $('phone-opt').textContent = cfg.phone_required ? '' : '（選填）';
+    $('phone').required = !!cfg.phone_required;
+    renderGoogle();
+    updateAlt();
+  }).catch(() => {});
+  updateAlt();
 })();
 </script>
 </body>

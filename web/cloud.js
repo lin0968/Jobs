@@ -20,12 +20,6 @@
   document.body.insertAdjacentHTML('beforeend', `
     <div id="cl-toasts" class="noact" aria-live="polite"></div>
     <div id="cl-micbar" class="noact" hidden><span class="cl-micbar-ic"></span><span class="cl-micbar-txt"></span><button class="cl-btn small primary"></button></div>
-    <div id="cl-music" class="noact" hidden>
-      <div class="cl-music-player"><div id="cl-yt"></div></div>
-      <div class="cl-music-info"><div class="cl-music-title"></div><div class="cl-music-state"></div></div>
-      <div class="cl-music-btns"><button class="cl-icbtn" data-m="toggle" title="暫停／繼續" aria-label="暫停或繼續"></button>
-        <button class="cl-icbtn" data-m="stop" title="停止" aria-label="停止"></button></div>
-    </div>
     <video id="cl-video" muted playsinline autoplay aria-hidden="true"></video>
     <canvas id="cl-canvas" hidden></canvas>`);
   const $ = (s) => document.querySelector(s);
@@ -175,8 +169,9 @@
       if (me !== ws) return;
       wsOpen = true; backoff = 1000; fails = 0;
       connMsg('');
-      send({ t: 'hello', audio: CAN_AUDIO });
-      if (mic.on) send({ t: 'mic', on: true });
+      send({ t: 'hello', audio: CAN_AUDIO, ...music.info() });   // 時區、語言、是不是手機（影音平台與播放方式）
+      music.resync();                                           // 重新連線：音樂還在播就告訴伺服器
+      if (mic.on) { claiming = true; setTimeout(() => { claiming = false; }, 8000); send({ t: 'mic', on: true }); }
       if (cam.stream) send({ t: 'camera', on: true });
       lastStatus = '';
       sendStatus();
@@ -240,8 +235,9 @@
         else if (m.what === 'report') window.Panel && window.Panel.openReport(m.url, m.title);
         break;
       case 'close': if (m.what === 'settings') window.Panel && window.Panel.close(); break;
-      case 'volume': volume(m.dir); break;
+      case 'volume': volume(m.dir, m.level); break;
       case 'need_text': needText(m.for); break;
+      case 'need_location': needLocation(); break;
       case 'music': music.handle(m); break;
       case 'camera':
         if (m.op === 'start') startCamera();
@@ -249,6 +245,7 @@
         else if (m.op === 'snap') snapNow();
         break;
       case 'enroll': emit('enroll', m); break;
+      case 'guest': emit('guest', m); break;           // 免註冊體驗的剩餘次數（guest.js）
       case 'bye': goLogin(); break;
       case 'pong': break;
       default: break;
@@ -268,9 +265,13 @@
   }
 
   // ── 音訊：AudioContext、播放、總音量 ─────────────────────────
-  const audio = { ctx: null, master: null, player: null };
-  let vol = clampVol(parseFloat(store.get('lc.volume', '1')) || 1), muted = false;
-  function clampVol(v) { return Math.min(2, Math.max(0.1, v)); }
+  // 音量：一個 0～100% 的刻度（每次約 10%），朗讀、提示音和音樂／影片共用；預設 80%。
+  // 朗讀的增益＝(音量/80%)²：80% 跟原本一樣大聲，100% 約 +4 dB；後面接限幅器，大聲也不會破音。
+  const audio = { ctx: null, master: null, limiter: null, player: null };
+  const VOL_KEY = 'lc.vol';                // 舊版的 lc.volume 是倍數（0.1～2），不沿用
+  let vol = clampVol(parseFloat(store.get(VOL_KEY, '0.8'))), muted = false;
+  function clampVol(v) { return Number.isFinite(v) ? Math.min(1, Math.max(0, Math.round(v * 100) / 100)) : 0.8; }
+  function ttsGain() { return muted ? 0 : Math.pow(vol / 0.8, 2); }
   function clamp01(v) { return v < 0 ? 0 : v > 1 ? 1 : v; }
   function ensureAudio() {
     if (audio.ctx) { if (audio.ctx.state === 'suspended') audio.ctx.resume().catch(() => {}); return audio.ctx; }
@@ -278,8 +279,14 @@
     const ctx = new AudioContext({ latencyHint: 'interactive' });
     audio.ctx = ctx;
     audio.master = ctx.createGain();
-    audio.master.gain.value = muted ? 0 : vol;
-    audio.master.connect(ctx.destination);
+    audio.master.gain.value = ttsGain();
+    try {
+      const lim = ctx.createDynamicsCompressor();          // 限幅器：只壓超過 -2 dB 的峰值
+      lim.threshold.value = -2; lim.knee.value = 0; lim.ratio.value = 20; lim.attack.value = 0.002; lim.release.value = 0.12;
+      audio.master.connect(lim);
+      lim.connect(ctx.destination);
+      audio.limiter = lim;
+    } catch (e) { audio.master.connect(ctx.destination); }
     audio.player = new CA.Player(ctx, audio.master, {
       onPlayed: (id) => send({ t: 'played', id }),
       onIdle: (last) => send({ t: 'idle', last }),
@@ -298,20 +305,28 @@
     audio.player.enqueue(id, rate, pcm);
   }
   function applyVolume() {
-    const g = muted ? 0 : vol;
-    if (audio.master) audio.master.gain.setTargetAtTime(g, audio.ctx.currentTime, 0.02);
+    if (audio.master) audio.master.gain.setTargetAtTime(ttsGain(), audio.ctx.currentTime, 0.02);
     music.applyVolume();
     emit('volume', { vol, muted });
   }
-  function volume(dir) {
-    if (dir === 'up') { vol = clampVol(vol * 1.25); muted = false; }
-    else if (dir === 'down') vol = clampVol(vol * 0.8);
+  // dir：up／down（對齊到 10% 的刻度）、set（level 0～100）、mute、unmute。quiet：拖滑桿時不跳提示
+  function volume(dir, level, quiet) {
+    const before = vol;
+    if (dir === 'up') { vol = clampVol((Math.floor(vol * 10 + 1e-6) + 1) / 10); muted = false; }
+    else if (dir === 'down') vol = clampVol((Math.ceil(vol * 10 - 1e-6) - 1) / 10);
+    else if (dir === 'set') { const n = parseFloat(level); if (!Number.isFinite(n)) return; vol = clampVol(n / 100); muted = false; }
     else if (dir === 'mute') muted = true;
     else if (dir === 'unmute') muted = false;
     else return;
-    store.set('lc.volume', vol.toFixed(3));
+    store.set(VOL_KEY, vol.toFixed(2));
     applyVolume();
-    toast(muted ? '已靜音' : `音量 ${Math.round(vol * 100)}%`, 1800);
+    if (quiet) return;
+    const pct = Math.round(vol * 100);
+    let text = muted ? '已靜音' : dir === 'up' && before >= 1 ? '已經是最大音量（100%）'
+      : dir === 'down' && before <= 0 ? '已經是最小音量（0%）' : `音量 ${pct}%`;
+    const note = muted ? '' : music.volumeNote();
+    if (note) text += `（${note}）`;
+    toast(text, note ? 4500 : 2000);
   }
   async function setSpeaker(id, remember = true) {
     if (remember) store.set('lc.speaker', id || null);
@@ -326,7 +341,7 @@
   // ── 麥克風 ──────────────────────────────────────────────────
   const mic = { on: false, stream: null, want: false, status: 'idle', error: '', level: 0 };
   // status：idle（還沒開始）、starting、on、off（使用者選只打字）、denied、nodevice、busy、insecure、error、other（別的分頁在收音）、lost
-  let owner = false, serverLvAt = 0, lvSent = 0;
+  let owner = false, serverLvAt = 0, lvSent = 0, claiming = false;
   const capture = new CA.Capture({
     onFrame: (buf) => {
       if (!mic.on || !wsOpen) return;
@@ -409,6 +424,9 @@
     emit('mic', mic);
   }
   function setOwner(v) {
+    if (!v && claiming) return;             // 重新連線時伺服器先送 owner:false，等我們送的 mic:on 到了就會改成 true
+    if (v) claiming = false;
+    const was = owner;
     owner = v;
     if (!v) {
       // 別的分頁變成音訊分頁：這裡停止收音與播放（音樂也停）
@@ -416,7 +434,7 @@
       stopMic(false);
       audio.player && audio.player.stop();
       if (cam.stream) stopCamera();
-      music.stop(false);
+      if (was) music.stop(false);           // 只打字的分頁本來就不是音訊分頁：音樂照播
       if (had || mic.want) setMicStatus('other');
     } else if (mic.status === 'other') {
       setMicStatus(mic.on ? 'on' : 'idle');
@@ -430,17 +448,26 @@
       nodevice: ['找不到麥克風', '再試一次'], busy: ['麥克風無法使用', '再試一次'], error: ['麥克風無法使用', '再試一次'],
       lost: ['麥克風中斷了', '重新開啟'], other: ['另一個分頁正在收音', '改用這個分頁'], insecure: ['需要 HTTPS 才能收音', ''] }[mic.status];
     const ov = JOBS.state && JOBS.state.overlay;
-    const hide = !show || !!startCover || !!(ov && ['confirm', 'error', 'ring'].includes(ov.kind));   // 不要擋住畫面上的按鈕
+    // 麥克風開著但沒有在對話：平常只偵測喚醒詞，不是在聽你說話，所以提示要先叫名字
+    const idle = !show && mic.status === 'on' && owner && !ov && !!(snap && snap.settings && snap.settings.wake);
+    const hide = (!show && !idle) || !!startCover || !!(ov && ['confirm', 'error', 'ring'].includes(ov.kind));   // 不要擋住畫面上的按鈕
     bar.hidden = hide;
+    bar.classList.toggle('hint', idle);
     document.body.classList.toggle('cl-has-micbar', !hide);
     if (hide) return;
-    bar.querySelector('.cl-micbar-ic').innerHTML = SVG.micOff;
-    bar.querySelector('.cl-micbar-txt').textContent = show[0];
+    bar.querySelector('.cl-micbar-ic').innerHTML = idle ? SVG.mic : SVG.micOff;
+    bar.querySelector('.cl-micbar-txt').textContent = idle ? `說「${wakeWord()}」叫我` : show[0];
     const b = bar.querySelector('button');
-    b.textContent = show[1];
-    b.hidden = !show[1];
-    bar.title = mic.error || '';
+    b.textContent = idle ? '' : show[1];
+    b.hidden = idle || !show[1];
+    bar.title = idle ? '平常只偵測喚醒詞；叫醒後的一段時間內才會聽你說話' : (mic.error || '');
   }
+  function wakeWord() {
+    const p = ((snap && snap.profiles) || []).find((x) => x.enabled && x.wake_words);
+    return (p && p.wake_words.split(/[、，,；;/\n]+/).map((w) => w.trim()).filter(Boolean)[0]) || '小賈維斯';
+  }
+  on('panel', updateMicBar);
+  on('owner', updateMicBar);
   $('#cl-micbar button').addEventListener('click', async () => {
     const ok = await startMic();
     if (!ok && mic.error) toast(mic.error, 7000);
@@ -458,7 +485,7 @@
       <div class="cl-start-sub">雲端版・測試服務</div>
       <button class="cl-btn primary big" id="cl-go">開始使用</button>
       <button class="cl-link" id="cl-typeonly">先不開麥克風，只用打字</button>
-      <p class="cl-fine">按下「開始使用」後，瀏覽器會詢問是否允許使用麥克風。你的聲音會傳到伺服器上辨識與處理（不在你的電腦上），這是測試中的服務，請不要說出敏感的個人資料。</p>
+      <p class="cl-fine">按下「開始使用」後，瀏覽器會詢問是否允許使用麥克風。麥克風的聲音會傳到伺服器（不在你的電腦上）：平常只用來偵測喚醒詞「小賈維斯」，叫醒我之後才會辨識你說的話。這是測試中的服務，請不要說出敏感的個人資料。</p>
       <p class="cl-err" id="cl-start-err" hidden></p>
     </div>`;
     document.body.appendChild(el);
@@ -582,123 +609,12 @@
     } catch (e) { console.warn('擷取相機畫面失敗', e); } finally { snapping = false; }
   }
 
-  // ── 音樂：YouTube 內嵌播放器（必須看得到，所以畫面角落會有一張小卡） ─────
-  const music = {
-    player: null, ready: false, api: null, cands: [], idx: 0, title: '', state: '', lastSent: '', wantPlay: false, kick: 0,
-    card: $('#cl-music'),
-    loadApi() {
-      if (window.YT && window.YT.Player) return Promise.resolve();
-      if (!this.api) {
-        this.api = new Promise((resolve, reject) => {
-          const prev = window.onYouTubeIframeAPIReady;
-          window.onYouTubeIframeAPIReady = () => { try { prev && prev(); } finally { resolve(); } };
-          const s = document.createElement('script');
-          s.src = 'https://www.youtube.com/iframe_api';
-          s.async = true;
-          s.onerror = () => { this.api = null; reject(new Error('無法載入 YouTube')); };
-          document.head.appendChild(s);
-          setTimeout(() => reject(new Error('載入 YouTube 逾時')), 15000);
-        });
-      }
-      return this.api;
-    },
-    report(state, extra = {}) {
-      if (state === this.lastSent && !extra.code) return;
-      this.lastSent = state;
-      send({ t: 'music', state, ...extra });
-    },
-    show(stateText) {
-      this.card.hidden = false;
-      this.card.querySelector('.cl-music-title').textContent = this.title || '音樂';
-      if (stateText != null) this.card.querySelector('.cl-music-state').textContent = stateText;
-      this.card.querySelector('[data-m="toggle"]').innerHTML = this.state === 'playing' ? SVG.pause : SVG.play;
-      this.card.querySelector('[data-m="stop"]').innerHTML = SVG.stop;
-    },
-    hide() { this.card.hidden = true; },
-    async handle(m) {
-      if (m.op === 'play') return this.play(m.title, m.candidates);
-      if (!this.player || !this.ready) return;
-      if (m.op === 'pause') this.player.pauseVideo();
-      else if (m.op === 'resume') { this.show(); this.player.playVideo(); }
-      else if (m.op === 'stop') this.stop(false);
-    },
-    async play(title, cands) {
-      this.title = title || '';
-      this.cands = (Array.isArray(cands) ? cands : []).filter(Boolean);
-      this.idx = 0;
-      this.state = '';
-      this.lastSent = '';
-      if (!this.cands.length) { this.report('error', { code: 0 }); return; }
-      this.show('載入中…');
-      try { await this.loadApi(); } catch (e) {
-        this.hide();
-        toast('無法載入 YouTube 播放器，沒辦法播放音樂。', 5000);
-        this.report('error', { code: -1 });
-        return;
-      }
-      this.load();
-    },
-    load() {
-      const id = this.cands[this.idx];
-      this.wantPlay = true;
-      this.show('載入中…');
-      if (!this.player) {
-        this.player = new YT.Player('cl-yt', {
-          width: 200, height: 200, videoId: id,
-          playerVars: { autoplay: 1, playsinline: 1, rel: 0, modestbranding: 1, controls: 0, disablekb: 1, fs: 0, iv_load_policy: 3 },
-          events: {
-            onReady: () => { this.ready = true; this.applyVolume(); if (this.wantPlay) this.player.playVideo(); },
-            onStateChange: (e) => this.onState(e.data),
-            onError: (e) => this.onError(e.data),
-          },
-        });
-      } else if (this.ready) {
-        this.applyVolume();
-        this.player.loadVideoById(id);
-      }
-      clearTimeout(this.kick);
-      this.kick = setTimeout(() => {      // 瀏覽器擋自動播放時：請使用者點一下
-        if (this.wantPlay && this.state !== 'playing' && !this.card.hidden) this.show('點 ▶ 開始播放');
-      }, 5000);
-    },
-    onState(s) {
-      const PS = window.YT.PlayerState;
-      if (s === PS.PLAYING) { this.state = 'playing'; this.show('播放中'); this.report('playing'); }
-      else if (s === PS.PAUSED) { this.state = 'paused'; this.show('已暫停'); this.report('paused'); }
-      else if (s === PS.ENDED) { this.state = 'ended'; this.wantPlay = false; this.hide(); this.report('ended'); }
-      else if (s === PS.BUFFERING) this.show('緩衝中…');
-    },
-    onError(code) {
-      // 101／150：影片不允許嵌入；100：影片不存在；其他錯誤也換下一個候選試試
-      if (this.idx + 1 < this.cands.length) { this.idx++; this.load(); return; }
-      this.wantPlay = false;
-      this.state = 'error';
-      this.hide();
-      toast('這首歌沒辦法在網頁裡播放。', 4000);
-      this.report('error', { code: +code || 0 });
-    },
-    stop(report) {
-      clearTimeout(this.kick);
-      this.wantPlay = false;
-      if (this.player && this.ready) { try { this.player.stopVideo(); } catch (e) { /* 播放器已移除 */ } }
-      const was = this.state === 'playing' || this.state === 'paused';
-      this.state = '';
-      this.hide();
-      if (report && was) this.report('ended');
-    },
-    applyVolume() {
-      if (!this.player || !this.ready) return;
-      try {
-        if (muted) this.player.mute();
-        else { this.player.unMute(); this.player.setVolume(Math.round(Math.min(100, 70 * vol))); }
-      } catch (e) { /* 播放器還沒好 */ }
-    },
-  };
-  music.card.addEventListener('click', (e) => {
-    const b = e.target.closest('[data-m]');
-    if (!b || !music.player || !music.ready) return;
-    if (b.dataset.m === 'toggle') { if (music.state === 'playing') music.player.pauseVideo(); else music.player.playVideo(); }
-    else if (b.dataset.m === 'stop') music.stop(true);
+  // ── 音樂／影片：播放卡片、只有聲音的背景播放、螢幕恆亮都在 cloud-media.js ─────
+  const music = window.CloudMedia.create({
+    send, toast, on,
+    volume: () => ({ vol, muted }),
+    setVolume: (dir, level, quiet) => volume(dir, level, quiet),
+    resumeAudio: () => { if (audio.ctx && audio.ctx.state !== 'running') audio.ctx.resume().catch(() => {}); },
   });
 
   // ── 需要會議內容：先讀剪貼簿，不行就請使用者貼上 ─────────────────
@@ -751,6 +667,32 @@
     let out = typeof v === 'string' ? v : '';
     if (out.length > MAX_TEXT) { out = out.slice(0, MAX_TEXT); toast(`內容太長，只送出前 ${MAX_TEXT} 字。`, 4000); }
     send({ t: 'clipboard', text: out });
+  }
+
+  // ── 位置（附近美食）：伺服器要的時候才取一次，用 location 回傳；不會在背景持續追蹤 ─────────
+  let locBusy = false;
+  async function needLocation() {
+    if (locBusy) return;
+    if (!window.isSecureContext) { send({ t: 'location', error: 'insecure' }); return; }
+    if (!navigator.geolocation) { send({ t: 'location', error: 'unsupported' }); return; }
+    locBusy = true;
+    let state = '';
+    try { state = (await navigator.permissions.query({ name: 'geolocation' })).state; } catch (e) { /* 舊版 Safari 不支援查詢 */ }
+    if (state === 'denied') {
+      locBusy = false;
+      send({ t: 'location', error: 'denied' });
+      toast('瀏覽器沒有允許取得位置（可以在網址列左邊的鎖頭圖示修改）。', 6000);
+      return;
+    }
+    if (state !== 'granted') send({ t: 'location', status: 'asking' });   // 會跳出詢問：請伺服器多等一下
+    let done = false;
+    const finish = (msg) => { if (done) return; done = true; locBusy = false; clearTimeout(guard); send(msg); };
+    const guard = setTimeout(() => finish({ t: 'location', error: 'timeout' }), state === 'granted' ? 9000 : 24000);
+    navigator.geolocation.getCurrentPosition(
+      (p) => finish({ t: 'location', lat: +p.coords.latitude.toFixed(5), lon: +p.coords.longitude.toFixed(5),
+        acc: Math.round(p.coords.accuracy || 0) || null }),
+      (e) => finish({ t: 'location', error: e.code === 1 ? 'denied' : e.code === 3 ? 'timeout' : 'unavailable' }),
+      { enableHighAccuracy: false, timeout: 8000, maximumAge: 5 * 60000 });
   }
 
   // ── 畫面狀態：通知（分頁在背景時鬧鐘、提醒）、在適當時機詢問通知權限 ──────
