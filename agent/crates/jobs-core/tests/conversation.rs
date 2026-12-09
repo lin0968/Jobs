@@ -691,3 +691,19 @@ async fn multiple_cards_answer_from_tool_results() {
     assert!(!text.contains("9 點"), "{text}");
     assert!(text.contains("；"), "{text}");
 }
+
+#[tokio::test]
+async fn recalls_done_actions_without_fallback() {
+    // 問「剛剛做了什麼」：依記憶回答「已設定鬧鐘」是正確的，不可換成「沒有真的做到」
+    let mut f = fixture(caps(false, false));
+    f.mock.push_tool_call("alarm_set", json!({}));
+    f.conv.user_text("設鬧鐘");
+    wait_phase(&mut f.rx, Phase::Responding).await;
+    f.mock.push_text("剛剛已設定一個鬧鐘。");
+    f.conv.user_text("你剛剛幫我做了哪些事");
+    let ui = wait_phase(&mut f.rx, Phase::Responding).await;
+    let Some(Card::Speech { text }) = ui.conversation.card else {
+        panic!("預期文字回答");
+    };
+    assert!(text.contains("已設定"), "{text}");
+}

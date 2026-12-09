@@ -46,6 +46,30 @@ pub struct LoopOutcome {
     pub new_messages: Vec<ChatMessage>,
     /// 實際的 LLM 呼叫次數。
     pub steps: usize,
+    /// 本輪成功完成的操作（設備卡、完成卡的口語文字），讓對話記得「剛剛做了什麼」。
+    pub actions: Vec<String>,
+}
+
+/// 使用者在問過去做過的事（「剛剛改了哪些」）：模型依記憶回答「已關閉客廳燈」是正確的，不算沒做卻宣稱完成。
+const PAST_MARKERS: &[&str] = &[
+    "剛剛",
+    "剛才",
+    "做了哪些",
+    "改了哪些",
+    "開關了哪些",
+    "做過",
+    "總結",
+    "哪些變更",
+    "幫我改了",
+];
+
+fn asks_about_past(messages: &[ChatMessage]) -> bool {
+    messages
+        .iter()
+        .rev()
+        .find(|m| m.role == "user")
+        .and_then(|m| m.content.as_deref())
+        .is_some_and(|t| PAST_MARKERS.iter().any(|k| t.contains(k)))
 }
 
 /// loop 失敗。
@@ -169,6 +193,7 @@ impl AgentLoop for ToolCallingLoop {
         let mut any_success = false;
         let mut any_call = false;
         let mut nudged = false;
+        let past = asks_about_past(&messages);
         for _ in 0..self.max_steps {
             if cancel.is_cancelled() {
                 return Err(LoopError::Cancelled);
@@ -188,7 +213,7 @@ impl AgentLoop for ToolCallingLoop {
             if calls.is_empty() {
                 outcome.text = reply.content.filter(|t| !t.trim().is_empty());
                 if let Some(text) = &outcome.text {
-                    if !any_success && self.claims_done(text, !any_call) {
+                    if !any_success && !past && self.claims_done(text, !any_call) {
                         if !nudged {
                             nudged = true;
                             tracing::warn!("模型未呼叫工具卻宣稱完成，要求重做：{text}");
@@ -232,6 +257,9 @@ impl AgentLoop for ToolCallingLoop {
                     any_success = true;
                     outcome.last_failure = None;
                     if let Some(card) = out.card {
+                        if matches!(card, Card::Device { .. } | Card::QuickDone { .. }) {
+                            outcome.actions.push(card.speech_text());
+                        }
                         step_cards += 1;
                         step_speech.push(card.speech_text());
                         outcome.card = Some(card);

@@ -263,6 +263,9 @@ const MAINLAND_TERMS: &[(&str, &str)] = &[
     ("軟件", "軟體"),
     ("網絡", "網路"),
     ("放松", "放鬆"),
+    ("創可貼", "OK繃"),
+    ("充電寶", "行動電源"),
+    ("土豆", "馬鈴薯"),
 ];
 
 fn to_traditional(text: &str) -> String {

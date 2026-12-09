@@ -91,6 +91,8 @@ struct State {
     history: std::collections::VecDeque<Vec<ChatMessage>>,
     /// 上一輪結束的時間：隔太久（`history_ttl`）就清空記憶，重新開始。
     last_turn_at: Option<std::time::Instant>,
+    /// 這段對話裡完成的操作（「08:05 客廳燈已關閉」），回答「剛剛做了什麼」用；和記憶一起清空。
+    actions: std::collections::VecDeque<String>,
 }
 
 struct Inner {
@@ -133,6 +135,7 @@ impl Conversation {
                     mic_on: false,
                     history: Default::default(),
                     last_turn_at: None,
+                    actions: Default::default(),
                 }),
             }),
         }
@@ -506,6 +509,13 @@ impl Conversation {
             let ttl = rt.conversation.history_ttl;
             if st.last_turn_at.is_some_and(|t| t.elapsed() > ttl) {
                 st.history.clear();
+                st.actions.clear();
+            }
+            if !st.actions.is_empty() {
+                let list = st.actions.iter().cloned().collect::<Vec<_>>().join("；");
+                messages.push(ChatMessage::system(format!(
+                    "這段對話裡你已經完成的操作（被問「剛剛做了什麼」時照這份回答，不要多也不要少）：{list}"
+                )));
             }
             messages.extend(st.history.iter().flatten().cloned());
         }
@@ -553,6 +563,17 @@ impl Conversation {
             Ok(outcome) => {
                 if rt.update_status(|s| s.model_online = true) {
                     self.refresh_status();
+                }
+                if !outcome.actions.is_empty() {
+                    let at = chrono::Local::now().format("%H:%M");
+                    let mut st = self.lock();
+                    for a in &outcome.actions {
+                        st.actions
+                            .push_back(format!("{at} {}", a.trim_end_matches('。')));
+                    }
+                    while st.actions.len() > 20 {
+                        st.actions.pop_front();
+                    }
                 }
                 if let Some(card) = outcome.card {
                     self.remember(&text, outcome.new_messages, &card.speech_text());
