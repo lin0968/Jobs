@@ -769,10 +769,13 @@ async fn tap_then_silence_explains_on_screen() {
     let mut f = fixture(caps(true, false));
     f.conv.wake();
     wait_phase(&mut f.rx, Phase::Listening).await;
+    // 收聽逾時（5 秒）和等待訊息的上限一樣長，先讓時間走一段
+    tokio::time::sleep(Duration::from_secs(3)).await;
     let ui = wait_phase(&mut f.rx, Phase::Responding).await;
     let Some(Card::Speech { text }) = ui.conversation.card else {
         panic!("預期文字說明");
     };
     assert!(text.contains("沒有聽到聲音"), "{text}");
+    tokio::time::sleep(Duration::from_secs(3)).await;
     wait_phase(&mut f.rx, Phase::Idle).await;
 }
