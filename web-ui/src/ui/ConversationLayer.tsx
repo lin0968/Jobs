@@ -1,6 +1,6 @@
 // 對話層：依 Screen（由快照推得）組裝畫面。
 // presentation = expanded → 全螢幕蓋住底層（UI-03～UI-12）；compact → 底部浮動條（UI-13）。
-import { useState, type ReactNode } from "react";
+import { useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import type { LayerView, Screen } from "../view/model";
 import { deviceStatusText, deviceValueText, percentText } from "../view/model";
 import {
@@ -52,9 +52,18 @@ export function ConversationLayer({ layer, act, speaking }: Props) {
 /** 文字回答：太長被截斷時，點一下展開全文（可捲動），再點收合 */
 function AnswerCaption({ text }: { text: string }) {
   const [open, setOpen] = useState(false);
+  // 只有真的被截斷時才顯示「點一下看全文」（短回答已完整顯示，提示是多餘的）
+  const [clamped, setClamped] = useState(false);
+  const ref = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    if (open) return;
+    const el = ref.current?.querySelector<HTMLElement>(".caption__text");
+    setClamped(!!el && el.scrollHeight > el.clientHeight + 2);
+  }, [text, open]);
   const cls = `${text.length > 30 ? "caption--long" : ""}${open ? " caption--open" : ""}`;
   return (
     <div
+      ref={ref}
       className="caption-toggle"
       role="button"
       tabIndex={0}
@@ -69,7 +78,7 @@ function AnswerCaption({ text }: { text: string }) {
       <CaptionPill tone="answer" className={cls}>
         {open ? text.replace(/；(?=\d+[.、])/g, "\n") : text}
       </CaptionPill>
-      {text.length > 60 && <div className="caption-toggle__hint">{open ? "點一下收合" : "點一下看全文"}</div>}
+      {(clamped || open) && <div className="caption-toggle__hint">{open ? "點一下收合" : "點一下看全文"}</div>}
     </div>
   );
 }
