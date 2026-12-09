@@ -121,3 +121,54 @@ pub trait LlmProvider: Send + Sync {
         true
     }
 }
+
+/// 移除推理模型放在回答裡的 `<think>…</think>`。
+///
+/// - 完整的區塊整段移除；
+/// - 只有結尾 `</think>`（部分模板省略開頭）→ 取最後一個 `</think>` 之後的內容；
+/// - 只有開頭 `<think>` 沒有結尾（推理被截斷）→ 從 `<think>` 起全部丟棄。
+pub fn strip_reasoning(text: &str) -> String {
+    const OPEN: &str = "<think>";
+    const CLOSE: &str = "</think>";
+    let mut s = text;
+    if let Some(i) = s.rfind(CLOSE) {
+        if !s[..i].contains(OPEN) {
+            s = &s[i + CLOSE.len()..];
+        }
+    }
+    let mut out = String::new();
+    let mut rest = s;
+    while let Some(i) = rest.find(OPEN) {
+        out.push_str(&rest[..i]);
+        match rest[i..].find(CLOSE) {
+            Some(j) => rest = &rest[i + j + CLOSE.len()..],
+            None => {
+                rest = "";
+                break;
+            }
+        }
+    }
+    out.push_str(rest);
+    out.trim().to_string()
+}
+
+#[cfg(test)]
+mod reasoning_tests {
+    use super::strip_reasoning;
+
+    #[test]
+    fn strips_think_blocks() {
+        assert_eq!(
+            strip_reasoning("<think>\n用户问…\n</think>\n\n明天會下雨。"),
+            "明天會下雨。"
+        );
+        assert_eq!(strip_reasoning("推理內容</think>好的。"), "好的。");
+        assert_eq!(strip_reasoning("好的<think>還沒想完"), "好的");
+        assert_eq!(
+            strip_reasoning("<think>a</think>甲<think>b</think>乙"),
+            "甲乙"
+        );
+        assert_eq!(strip_reasoning("普通回答"), "普通回答");
+        assert_eq!(strip_reasoning("<think>只有推理</think>"), "");
+    }
+}

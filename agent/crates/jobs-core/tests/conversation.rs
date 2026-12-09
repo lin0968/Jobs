@@ -478,6 +478,27 @@ async fn tts_failure_skips_audio() {
 }
 
 #[tokio::test]
+async fn audio_after_cancel_is_dropped() {
+    let mut f = fixture(caps(true, false));
+    f.conv.wake();
+    wait_phase(&mut f.rx, Phase::Listening).await;
+    // 收音中按「停止」：麥克風關閉後才送到的最後一段不可以變成一句話
+    f.conv.cancel();
+    wait_phase(&mut f.rx, Phase::Idle).await;
+    f.conv.audio(AudioClip {
+        pcm: vec![0; 3200],
+        sample_rate: 16000,
+        channels: 1,
+    });
+    tokio::time::sleep(Duration::from_millis(200)).await;
+    while let Ok(msg) = f.rx.try_recv() {
+        if let ServerMessage::Ui { ui } = msg {
+            assert_eq!(ui.conversation.phase, Phase::Idle);
+        }
+    }
+}
+
+#[tokio::test]
 async fn audio_goes_through_stt() {
     let mut f = fixture(caps(true, false));
     f.mock.set_transcript("打開智慧管家");

@@ -124,6 +124,11 @@ pub fn parse_chat_response(v: &Value) -> anyhow::Result<ChatMessage> {
         .pointer("/choices/0/message")
         .ok_or_else(|| anyhow::anyhow!("回應缺少 choices[0].message"))?;
     let mut m: ChatMessage = serde_json::from_value(msg.clone())?;
+    // 推理模型（Qwen3、DeepSeek-R1…）可能把推理放在 content 的 <think> 裡：不可顯示或朗讀
+    m.content = m
+        .content
+        .map(|c| crate::llm::strip_reasoning(&c))
+        .filter(|c| !c.is_empty());
     if m.role.is_empty() {
         m.role = "assistant".into();
     }

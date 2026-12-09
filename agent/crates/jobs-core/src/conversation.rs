@@ -82,6 +82,8 @@ struct State {
     retry: Option<RetryInfo>,
     /// 等待 playback_done 的 utterance。
     utterance: Option<String>,
+    /// 收音中被取消：下一段送到的語音要丟棄。
+    drop_next_audio: bool,
     /// 目前回覆卡片開始顯示的時間（最短顯示時間用）。
     card_shown_at: Option<std::time::Instant>,
     mic_on: bool,
@@ -123,6 +125,7 @@ impl Conversation {
                     confirm: None,
                     retry: None,
                     utterance: None,
+                    drop_next_audio: false,
                     card_shown_at: None,
                     mic_on: false,
                     history: vec![],
@@ -178,6 +181,7 @@ impl Conversation {
     /// 喚醒：進入 listening 並開啟麥克風。
     pub fn wake(&self) {
         let mut st = self.lock();
+        st.drop_next_audio = false;
         self.inner.cancel_turn(&mut st);
         self.inner.stop_audio(&mut st);
         st.retry = None;
@@ -196,6 +200,14 @@ impl Conversation {
 
     /// 一段語音（audio_end 時呼叫）。
     pub fn audio(&self, clip: AudioClip) {
+        {
+            // 收音中被取消（使用者按「停止」）：麥克風關閉後才送到的最後一段不可以再當成一句話送出
+            let mut st = self.lock();
+            if std::mem::take(&mut st.drop_next_audio) {
+                tracing::debug!(device = %self.inner.device_id, "丟棄已取消的語音");
+                return;
+            }
+        }
         if clip.pcm.is_empty() {
             let mut st = self.lock();
             if st.phase == Phase::Listening {
@@ -298,6 +310,7 @@ impl Conversation {
     /// 取消目前的一切，回到 idle。
     pub fn cancel(&self) {
         let mut st = self.lock();
+        st.drop_next_audio = st.mic_on;
         self.inner.cancel_turn(&mut st);
         self.inner.stop_audio(&mut st);
         self.go_idle(&mut st);
