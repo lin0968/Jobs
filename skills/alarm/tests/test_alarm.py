@@ -142,3 +142,17 @@ def test_weekday_and_next_week(run_tool):
     assert wed.card["caption"].startswith("12月16日")
     nmon = run_tool(SKILL_DIR, "alarm_set", {"time": "08:00", "day": "next_mon"}, env=NOW)
     assert nmon.card["caption"].startswith("12月14日")
+
+
+def test_replace_latest_does_not_add(run_tool):
+    run_tool(SKILL_DIR, "alarm_set", {"in_minutes": 10, "label": "拿衣服"})
+    run = run_tool(SKILL_DIR, "alarm_set", {"in_minutes": 20, "replace": "latest"})
+    assert run.card["title"] == "鬧鐘已改好"
+    assert "拿衣服" in run.card["caption"]
+    listing = run_tool(SKILL_DIR, "alarm_list", {})
+    assert listing.card["body"] == "共有 1 個鬧鐘"
+
+
+def test_time_like_label_is_dropped(run_tool):
+    run = run_tool(SKILL_DIR, "alarm_set", {"time": "07:00", "day": "tomorrow", "label": "早上7點"})
+    assert "早上7點" not in run.card["caption"]

@@ -178,6 +178,9 @@ def resolve_at(time_str: str, day: str | None) -> datetime:
 def alarm_set(params: dict) -> dict:
     label = params.get("label")
     label = label.strip() if isinstance(label, str) and label.strip() else None
+    # 模型常把時間當名稱（「早上7點」），卡片就變成「明天早上・早上7點 07:00」
+    if label and re.fullmatch(r"(今天|明天|後天)?(凌晨|早上|上午|中午|下午|晚上|半夜)?\s*[0-9０-９一二三四五六七八九十兩]+\s*(點|:|：)?\s*([0-9０-９一二三四五六七八九十]+分?|半|整)?", label):
+        label = None
     in_minutes = params.get("in_minutes")
     if in_minutes is not None:
         # 「十分鐘後」：由工具依現在時間換算，不讓模型自己算
@@ -193,9 +196,18 @@ def alarm_set(params: dict) -> dict:
             raise ToolError("day 必須是字串")
         at = resolve_at(time_str, day)
     alarms = load_alarms()
+    replaced = None
+    if params.get("replace") == "latest" and alarms:
+        # 「改成二十分鐘後」：取代最近設定的那個，不要多出一個
+        replaced = max(alarms, key=lambda a: a.get("created_at", ""))
+        alarms.remove(replaced)
+        if label is None:
+            label = replaced.get("label")
     existing = next((a for a in alarms if a["at"] == at.isoformat() and a.get("label") == label), None)
     if existing:
         alarm, note = existing, "（這個鬧鐘本來就設好了）"
+        if replaced:
+            save_alarms(alarms)
     else:
         alarm = {"id": uuid.uuid4().hex[:8], "at": at.isoformat(), "label": label,
                  "created_at": now().isoformat()}
@@ -207,11 +219,14 @@ def alarm_set(params: dict) -> dict:
         caption = f"{at.month}月{at.day}日{period_word(at.hour)}"
         note += (f"（現在是凌晨，鬧鐘設在 {at.month}月{at.day}日；請跟使用者說出日期，"
                  f"如果他指的是今天 {now().month}月{now().day}日早上，可以請他再說一次）")
+    if replaced:
+        old = datetime.fromisoformat(replaced["at"])
+        note += f"（已取代原本 {old:%H:%M} 的鬧鐘）"
     if alarm.get("label"):
         caption += f"・{alarm['label']}"
     return {
         "content": f"已設定鬧鐘：{describe(alarm)}{note}",
-        "card": {"kind": "quick_done", "title": "鬧鐘已設定", "value": f"{at:%H:%M}",
+        "card": {"kind": "quick_done", "title": "鬧鐘已改好" if replaced else "鬧鐘已設定", "value": f"{at:%H:%M}",
                  "caption": caption, "icon": "alarm"},
     }
 

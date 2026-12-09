@@ -269,7 +269,8 @@ def set_all(registry: dict, query: str, params: dict) -> dict:
     else:
         body = f"{len(devices)} 台都設定好了。"
     return {"content": "\n".join(lines),
-            "card": {"kind": "info", "title": f"全部的{query}", "body": body, "items": items}}
+            "card": {"kind": "info", "title": f"全部的{query}", "body": body, "items": items,
+                     "summary": f"全部的{query}{body}"}}
 
 
 def set_one(registry: dict, store: StateStore, dev: dict, params: dict) -> tuple[str, dict]:

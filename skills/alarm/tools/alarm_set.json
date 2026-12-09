@@ -1,7 +1,7 @@
 {
   "$schema": "../../schema/tool.schema.json",
   "name": "alarm_set",
-  "description": "設定一個單次鬧鐘。指定時刻用 time（24 小時制 HH:MM，例如「明天早上七點」→ time=07:00, day=tomorrow；「晚上七點半」→ 19:30）；「十分鐘後」「半小時後」這類相對時間改用 in_minutes（10、30），不要自己換算成時刻。「週五早上八點」→ day=fri；「下週一」→ day=next_mon。目前不支援重複鬧鐘：使用者說「每天」時，設最近一次，並明白告訴他目前只能設單次。",
+  "description": "設定一個單次鬧鐘。指定時刻用 time（24 小時制 HH:MM，例如「明天早上七點」→ time=07:00, day=tomorrow；「晚上七點半」→ 19:30）；「十分鐘後」「半小時後」這類相對時間改用 in_minutes（10、30），不要自己換算成時刻。「週五早上八點」→ day=fri；「下週一」→ day=next_mon。目前不支援重複鬧鐘：使用者說「每天」時，設最近一次，並明白告訴他目前只能設單次。使用者說「改成／延後／提早…」修改剛剛那個鬧鐘時，設 replace=latest（會取代最近設定的那個，不會多出一個）。",
   "parameters": {
     "type": "object",
     "properties": {
@@ -17,13 +17,20 @@
       },
       "label": {
         "type": "string",
-        "description": "可選：鬧鐘名稱，例如 起床、吃藥"
+        "description": "可選：鬧鐘名稱，例如 起床、吃藥（不要填時間，例如「早上7點」）"
       },
       "in_minutes": {
         "type": "integer",
         "minimum": 1,
         "maximum": 1440,
         "description": "幾分鐘後響（相對時間），與 time 二選一"
+      },
+      "replace": {
+        "type": "string",
+        "enum": [
+          "latest"
+        ],
+        "description": "「改成…」時填 latest：取代最近設定的鬧鐘"
       }
     }
   },
