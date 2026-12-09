@@ -159,3 +159,10 @@ def test_status_title_names_filtered_device(run_tool):
     assert status.card["body"].startswith("1 台燈，")
     status = run_tool(SKILL_DIR, "home_device_status", {"room": "客廳"})
     assert status.card["title"] == "客廳家電狀態"
+
+
+def test_adjust_beyond_range_says_so(run_tool):
+    run_tool(SKILL_DIR, "home_device_set", {"room": "客廳", "device": "冷氣", "value": 26})
+    run = run_tool(SKILL_DIR, "home_device_set", {"room": "客廳", "device": "冷氣", "adjust": "up", "amount": 50})
+    assert run.card["value"] == "30"
+    assert "最高只能到 30°C" in run.card["summary"]

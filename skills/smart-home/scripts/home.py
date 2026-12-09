@@ -284,6 +284,15 @@ def set_one(registry: dict, store: StateStore, dev: dict, params: dict) -> tuple
         if amount is not None and (isinstance(amount, bool) or not isinstance(amount, (int, float)) or amount <= 0):
             raise ToolError("amount 必須是正數")
         changes["value"] = adjusted_value(dev, current, params["adjust"], amount)
+    # 「調高 50 度」被限制在上限時要說出來，不可以只顯示「設定完成」
+    clamp_note = ""
+    spec = dev.get("value") or {}
+    if params.get("adjust") and params.get("amount") is not None and "value" in changes:
+        base = current.get("value")
+        wanted = None if base is None else (base + params["amount"] if params["adjust"] == "up" else base - params["amount"])
+        if wanted is not None and wanted != changes["value"]:
+            edge = "最高" if params["adjust"] == "up" else "最低"
+            clamp_note = f"{spec.get('label', '數值')}{edge}只能到 {changes['value']}{spec.get('unit', '')}，已調到{edge}。"
     desired = {**current, **changes}
     result = driver.apply(dev, desired)
     store.save()
@@ -297,7 +306,8 @@ def set_one(registry: dict, store: StateStore, dev: dict, params: dict) -> tuple
         else:
             summary = f"{label}已開啟，" + "，".join(described.split("・")[1:]) + "。"
             summary = summary.replace("已開啟，。", "已開啟。")
-        content = f"設備已確認：{label} 現在 {described}。"
+        summary += clamp_note
+        content = f"設備已確認：{label} 現在 {described}。{clamp_note}"
     else:
         summary = f"已送出指令給{label}，但設備沒有回報，無法確認是否成功。"
         content = (f"指令已送出但未確認：{label} 期望狀態為 {described}，設備沒有回報。"
