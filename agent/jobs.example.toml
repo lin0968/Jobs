@@ -1,0 +1,123 @@
+# Ssun JOBS agent 設定範例
+#
+# 複製成 jobs.toml 後修改：
+#   PowerShell： Copy-Item jobs.example.toml jobs.toml
+#   bash：       cp jobs.example.toml jobs.toml
+# 啟動：jobs-agent run --config jobs.toml（不指定時讀取目前目錄的 jobs.toml）
+#
+# 所有相對路徑都以「本設定檔所在資料夾」為基準。
+# 以下環境變數會覆寫設定檔的值：
+#   JOBS_BIND、JOBS_WEB_ROOT、JOBS_SKILLS_DIR、JOBS_DATA_DIR、JOBS_LOCALE、
+#   JOBS_LLM_BASE_URL、JOBS_LLM_API_KEY、JOBS_LLM_MODEL、
+#   JOBS_SPEECH_BASE_URL、JOBS_SPEECH_API_KEY、JOBS_SPEECH_ENABLED
+# 金鑰建議用環境變數提供，不要寫進設定檔（jobs.toml 已列入 .gitignore）。
+
+# HTTP / WebSocket 綁定位址（手機、平板要連線，所以預設 0.0.0.0）
+bind = "0.0.0.0:8000"
+# web-ui 建置後的靜態檔
+web_root = "../web-ui/dist"
+# 技能倉庫
+skills_dir = "../skills"
+# 可寫入的資料夾：對話紀錄（sessions/）、技能專屬資料（skills/<name>/）
+data_dir = "data"
+# 語系（傳給工具的 JOBS_LOCALE）
+locale = "zh-TW"
+
+[llm]
+# OpenAI 相容端點：本機 model-server，或雲端（例如 https://api.deepseek.com/v1）
+base_url = "http://127.0.0.1:8001/v1"
+# API 金鑰（本機 model-server 可留空；建議改用環境變數 JOBS_LLM_API_KEY）
+api_key = ""
+# 模型名稱（DeepSeek 例：deepseek-chat）
+model = "default"
+# 系統提示；空字串＝使用內建提示（技能清單會自動附加在後面）
+system_prompt = ""
+# 取樣溫度（不設定＝由服務端決定）
+# temperature = 0.7
+# 單次請求逾時（秒）
+timeout_s = 120
+# 模型健康檢查間隔（秒），結果反映在 UiSnapshot.status.model_online
+health_interval_s = 30
+
+[speech]
+# 是否啟用語音（STT 語音辨識 + TTS 語音合成）
+enabled = true
+# 空字串＝沿用 llm.base_url
+base_url = ""
+# 空字串＝沿用 llm.api_key
+api_key = ""
+stt_model = "whisper-1"
+tts_model = "tts-1"
+voice = "alloy"
+# STT 語言提示
+language = "zh"
+# TTS 音檔格式（wav / mp3 …）
+response_format = "wav"
+
+[conversation]
+# follow_up（「我在這裡」）沒人說話多久後回到待機（秒）
+follow_up_timeout_s = 60
+# listening 多久沒收到語音就回到待機（秒）
+listen_timeout_s = 30
+# 確認卡逾時（秒），逾時視為取消
+confirm_timeout_s = 30
+# 失敗卡顯示多久後自動關閉（秒）
+error_timeout_s = 60
+# 沒有喇叭或 TTS 失敗時，回覆顯示多久後進入 follow_up（毫秒）
+no_speaker_delay_ms = 3000
+# agent loop 最多呼叫模型幾次
+max_steps = 8
+# 上下文保留的歷史訊息數
+history_messages = 20
+
+# 技能工具的 runtime → 直譯器
+# 預設：Windows 為 python，其他系統為 python3
+[interpreters]
+python = "python"
+node = "node"
+
+# ── 受管進程 ──────────────────────────────────────────────
+# agent 會啟動、記錄輸出、依 restart 策略以指數退避重啟，並在關閉時一併結束。
+# restart："always"（一律重啟）| "on-failure"（異常結束才重啟，預設）| "never"
+# autostart=false 時不自動啟動，可用 POST /api/processes/<name>/restart 手動啟動。
+# 注意：Windows 上 command[0] 必須是 .exe（.cmd/.bat 請改用 ["cmd", "/c", "xxx.cmd"]）。
+
+# model-server（先依 model-server/README.md 建好 .venv）
+# Windows：command[0] 用 ".venv/Scripts/python.exe"；Linux / macOS：".venv/bin/python"
+# 可加上 "--config", "profiles/ollama.yaml" 等選擇 profile
+[[processes]]
+name = "model-server"
+command = [".venv/Scripts/python.exe", "-m", "jobs_model_server", "serve", "--host", "127.0.0.1", "--port", "8001"]
+cwd = "../model-server"
+autostart = false
+restart = "on-failure"
+[processes.env]
+PYTHONUNBUFFERED = "1"
+
+# 全螢幕 kiosk 瀏覽器（擇一取消註解）
+#
+# Windows（Edge）：
+# [[processes]]
+# name = "kiosk"
+# command = ["C:\\Program Files (x86)\\Microsoft\\Edge\\Application\\msedge.exe", "--kiosk", "http://localhost:8000/?role=body", "--edge-kiosk-type=fullscreen", "--no-first-run"]
+# restart = "always"
+#
+# Windows（Chrome）：
+# [[processes]]
+# name = "kiosk"
+# command = ["C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe", "--kiosk", "--app=http://localhost:8000/?role=body", "--no-first-run"]
+# restart = "always"
+#
+# Linux / Raspberry Pi（Chromium）：
+# [[processes]]
+# name = "kiosk"
+# command = ["chromium-browser", "--kiosk", "--app=http://localhost:8000/?role=body", "--noerrdialogs", "--disable-infobars"]
+# restart = "always"
+# [processes.env]
+# DISPLAY = ":0"
+#
+# macOS（Chrome）：
+# [[processes]]
+# name = "kiosk"
+# command = ["/Applications/Google Chrome.app/Contents/MacOS/Google Chrome", "--kiosk", "--app=http://localhost:8000/?role=body"]
+# restart = "always"

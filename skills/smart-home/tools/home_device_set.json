@@ -1,0 +1,19 @@
+{
+  "$schema": "../../schema/tool.schema.json",
+  "name": "home_device_set",
+  "description": "控制一台家電：開關、調整數值（冷氣溫度、燈光亮度、風扇段數、電視音量）或切換模式。調整數值或模式會自動開機。",
+  "parameters": {
+    "type": "object",
+    "properties": {
+      "room": { "type": "string", "description": "房間，例如 客廳、臥室；只有一台同名設備時可省略" },
+      "device": { "type": "string", "description": "設備名稱，例如 冷氣、燈、電風扇、電視、除濕機" },
+      "power": { "type": "boolean", "description": "true＝開機，false＝關機" },
+      "value": { "type": "number", "description": "設定值：冷氣溫度（°C）、燈光亮度（%）、風扇段數、電視音量、除濕機目標濕度（%）" },
+      "mode": { "type": "string", "description": "模式，例如冷氣 cool/heat/dry/fan/auto（冷房/暖房/除濕/送風/自動），風扇 normal/natural/sleep" }
+    },
+    "required": ["device"]
+  },
+  "exec": { "runtime": "python", "entry": "scripts/home.py", "args": ["set"], "timeout_ms": 15000 },
+  "confirm": false,
+  "long_running": false
+}

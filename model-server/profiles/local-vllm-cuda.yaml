@@ -1,0 +1,59 @@
+# 本機 / 雲端 GPU 的 vLLM（NVIDIA，VRAM ≥ 16GB）+ faster-whisper（CUDA）+ piper。
+# vLLM 只支援 Linux（Windows 請用 WSL2）；pip install vllm 或使用 vllm/vllm-openai 映像。
+# 注意：vLLM 預設埠 8000 與 agent 衝突，這裡改用 8100。
+llm:
+  default: vllm
+  routes:
+    vllm:
+      backend: openai_compat
+      models: [qwen3.5-4b, local]
+      options:
+        base_url: http://127.0.0.1:8100/v1
+        model: qwen3.5-4b      # 與 --served-model-name 一致
+        timeout: 300
+        extra_body:
+          chat_template_kwargs: {enable_thinking: false}
+      launch:
+        command:
+          - vllm
+          - serve
+          - Qwen/Qwen3.5-4B    # HuggingFace repo（請確認名稱）；VRAM 24GB+ 可換更大的模型
+          - --served-model-name
+          - qwen3.5-4b
+          - --host
+          - 127.0.0.1
+          - --port
+          - "8100"
+          - --max-model-len
+          - "16384"
+          - --gpu-memory-utilization
+          - "0.80"             # 留一些顯示記憶體給 faster-whisper
+          - --enable-auto-tool-choice
+          - --tool-call-parser
+          - hermes
+        env:
+          HF_HOME: models/hf
+        ready_url: http://127.0.0.1:8100/health
+        ready_timeout: 900     # 第一次會下載模型
+stt:
+  default: whisper
+  routes:
+    whisper:
+      backend: faster_whisper
+      models: [whisper-1, whisper-large-v3]
+      options:
+        model_size: large-v3
+        device: cuda
+        compute_type: float16
+        language: zh
+        download_root: models/whisper
+        preload: true
+tts:
+  default: piper
+  routes:
+    piper:
+      backend: piper
+      models: [tts-1, piper]
+      options:
+        executable: piper
+        model: models/piper/zh_CN-huayan-medium.onnx

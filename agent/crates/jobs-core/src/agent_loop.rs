@@ -1,0 +1,151 @@
+//! Agent loop 外掛：LLM ⇄ 工具 的推理迴圈本身也是可替換的外掛。
+
+use std::sync::Arc;
+
+use async_trait::async_trait;
+use jobs_protocol::Card;
+use tokio_util::sync::CancellationToken;
+
+use crate::llm::{ChatMessage, ChatRequest, LlmProvider, ToolCall, ToolSpec};
+use crate::tools::ToolOutput;
+
+/// 執行工具呼叫的介面（由 Conversation 提供：處理確認卡、working 卡、取消等 UI 流程）。
+#[async_trait]
+pub trait ToolExecutor: Send + Sync {
+    async fn execute(&self, call: &ToolCall) -> ToolOutput;
+}
+
+/// 一次 loop 的輸入。
+pub struct LoopInput {
+    /// 系統提示 + 歷史 + 本輪使用者訊息。
+    pub messages: Vec<ChatMessage>,
+    pub tools: Vec<ToolSpec>,
+    pub llm: Arc<dyn LlmProvider>,
+    pub executor: Arc<dyn ToolExecutor>,
+    pub cancel: CancellationToken,
+}
+
+/// 工具失敗資訊。
+#[derive(Debug, Clone, PartialEq)]
+pub struct ToolFailure {
+    pub tool: String,
+    pub error: String,
+    pub retryable: bool,
+}
+
+/// 一次 loop 的結果。
+#[derive(Debug, Clone, Default)]
+pub struct LoopOutcome {
+    /// 模型最後說的話。
+    pub text: Option<String>,
+    /// 工具回傳的卡片（最後一張），原樣顯示。
+    pub card: Option<Card>,
+    /// 最後一次工具呼叫失敗（之後沒有成功的工具呼叫）。
+    pub last_failure: Option<ToolFailure>,
+    /// 本輪新增的訊息（assistant / tool）。
+    pub new_messages: Vec<ChatMessage>,
+    /// 實際的 LLM 呼叫次數。
+    pub steps: usize,
+}
+
+/// loop 失敗。
+#[derive(Debug, Clone, PartialEq, thiserror::Error)]
+pub enum LoopError {
+    #[error("已取消")]
+    Cancelled,
+    #[error("模型呼叫失敗：{0}")]
+    Llm(String),
+    #[error("超過最大推理步數（{0}）")]
+    MaxSteps(usize),
+}
+
+/// Agent loop 外掛。
+#[async_trait]
+pub trait AgentLoop: Send + Sync {
+    fn name(&self) -> &str;
+    async fn run(&self, input: LoopInput) -> Result<LoopOutcome, LoopError>;
+}
+
+/// 預設 loop：呼叫 LLM → 執行 tool_calls → 把結果回饋給 LLM，直到模型只回文字或達到步數上限。
+#[derive(Debug, Clone)]
+pub struct ToolCallingLoop {
+    pub max_steps: usize,
+    /// 工具回傳卡片後就結束（卡片本身就是回答，省一次 LLM 呼叫）。
+    pub stop_on_card: bool,
+}
+
+impl Default for ToolCallingLoop {
+    fn default() -> Self {
+        Self {
+            max_steps: 8,
+            stop_on_card: true,
+        }
+    }
+}
+
+#[async_trait]
+impl AgentLoop for ToolCallingLoop {
+    fn name(&self) -> &str {
+        "tool_calling_loop"
+    }
+
+    async fn run(&self, input: LoopInput) -> Result<LoopOutcome, LoopError> {
+        let LoopInput {
+            mut messages,
+            tools,
+            llm,
+            executor,
+            cancel,
+        } = input;
+        let mut outcome = LoopOutcome::default();
+        for _ in 0..self.max_steps {
+            if cancel.is_cancelled() {
+                return Err(LoopError::Cancelled);
+            }
+            let request = ChatRequest {
+                messages: messages.clone(),
+                tools: tools.clone(),
+            };
+            let reply = tokio::select! {
+                r = llm.chat(&request) => r.map_err(|e| LoopError::Llm(format!("{e:#}")))?,
+                _ = cancel.cancelled() => return Err(LoopError::Cancelled),
+            };
+            outcome.steps += 1;
+            messages.push(reply.clone());
+            outcome.new_messages.push(reply.clone());
+            let calls = reply.tool_calls.clone().unwrap_or_default();
+            if calls.is_empty() {
+                outcome.text = reply.content.filter(|t| !t.trim().is_empty());
+                return Ok(outcome);
+            }
+            for call in &calls {
+                if cancel.is_cancelled() {
+                    return Err(LoopError::Cancelled);
+                }
+                let out = executor.execute(call).await;
+                if out.cancelled {
+                    return Err(LoopError::Cancelled);
+                }
+                let msg = ChatMessage::tool(&call.id, out.model_content());
+                messages.push(msg.clone());
+                outcome.new_messages.push(msg);
+                if out.ok {
+                    outcome.last_failure = None;
+                    if out.card.is_some() {
+                        outcome.card = out.card;
+                    }
+                } else {
+                    outcome.last_failure = Some(ToolFailure {
+                        tool: call.function.name.clone(),
+                        error: out.error.unwrap_or_default(),
+                        retryable: out.retryable,
+                    });
+                }
+            }
+            if self.stop_on_card && outcome.card.is_some() {
+                return Ok(outcome);
+            }
+        }
+        Err(LoopError::MaxSteps(self.max_steps))
+    }
+}

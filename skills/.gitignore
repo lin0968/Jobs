@@ -1,0 +1,6 @@
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+# 手動測試工具時，未設定 JOBS_DATA_DIR 會寫到技能資料夾內的 .data/
+.data/

@@ -1,0 +1,78 @@
+"""alarm 技能測試：set / list / cancel，資料寫在測試專屬的 JOBS_DATA_DIR。"""
+import json
+from pathlib import Path
+
+SKILL_DIR = Path(__file__).resolve().parents[1]
+NOW = {"JOBS_NOW": "2026-12-09T22:00:00"}  # 週三晚上
+
+
+def test_set_tomorrow_returns_quick_done(run_tool, tmp_path):
+    run = run_tool(SKILL_DIR, "alarm_set", {"time": "07:00", "day": "tomorrow", "label": "起床"}, env=NOW)
+    assert run.result["ok"] is True
+    assert run.card == {"kind": "quick_done", "title": "鬧鐘已設定", "value": "07:00",
+                        "caption": "明天早上", "icon": "alarm"}
+    store = json.loads((tmp_path / "data" / "alarms.json").read_text(encoding="utf-8"))
+    assert store["version"] == 1
+    assert store["alarms"][0]["at"] == "2026-12-10T07:00:00"
+    assert store["alarms"][0]["label"] == "起床"
+
+
+def test_set_without_day_rolls_to_next_occurrence(run_tool):
+    run = run_tool(SKILL_DIR, "alarm_set", {"time": "7:00"}, env=NOW)
+    assert run.card["caption"] == "明天早上"
+    later = run_tool(SKILL_DIR, "alarm_set", {"time": "23:30"}, env=NOW)
+    assert later.card["caption"] == "今天晚上"
+
+
+def test_set_specific_date(run_tool):
+    run = run_tool(SKILL_DIR, "alarm_set", {"time": "14:15", "day": "2026-12-25"}, env=NOW)
+    assert run.card["value"] == "14:15"
+    assert run.card["caption"] == "12月25日（週五）下午"
+
+
+def test_set_past_time_today_fails(run_tool):
+    run = run_tool(SKILL_DIR, "alarm_set", {"time": "07:00", "day": "today"}, env=NOW)
+    assert run.result["ok"] is False
+    assert "已經過了" in run.result["error"]
+
+
+def test_set_invalid_inputs(run_tool):
+    assert run_tool(SKILL_DIR, "alarm_set", {"time": "25:00"}, env=NOW).result["ok"] is False
+    assert run_tool(SKILL_DIR, "alarm_set", {"time": "07:00", "day": "someday"}, env=NOW).result["ok"] is False
+    assert run_tool(SKILL_DIR, "alarm_set", {"time": "07:00", "day": "2026-02-30"}, env=NOW).result["ok"] is False
+
+
+def test_duplicate_set_is_idempotent(run_tool):
+    run_tool(SKILL_DIR, "alarm_set", {"time": "07:00", "day": "tomorrow"}, env=NOW)
+    run_tool(SKILL_DIR, "alarm_set", {"time": "07:00", "day": "tomorrow"}, env=NOW)
+    listed = run_tool(SKILL_DIR, "alarm_list", {}, env=NOW)
+    assert len(listed.card["items"]) == 1
+
+
+def test_list_and_cancel(run_tool, tmp_path):
+    empty = run_tool(SKILL_DIR, "alarm_list", {}, env=NOW)
+    assert empty.card == {"kind": "info", "title": "鬧鐘", "body": "目前沒有設定任何鬧鐘。"}
+
+    run_tool(SKILL_DIR, "alarm_set", {"time": "07:00", "day": "tomorrow", "label": "起床"}, env=NOW)
+    run_tool(SKILL_DIR, "alarm_set", {"time": "23:00"}, env=NOW)
+    listed = run_tool(SKILL_DIR, "alarm_list", {}, env=NOW)
+    assert listed.card["items"] == [{"label": "今天晚上 23:00", "value": "鬧鐘"},
+                                    {"label": "明天早上 07:00", "value": "起床"}]
+
+    store = json.loads((tmp_path / "data" / "alarms.json").read_text(encoding="utf-8"))
+    wake_id = next(a["id"] for a in store["alarms"] if a["label"] == "起床")
+    assert f"id={wake_id}" in listed.result["content"]
+
+    cancelled = run_tool(SKILL_DIR, "alarm_cancel", {"id": wake_id}, env=NOW)
+    assert cancelled.card == {"kind": "quick_done", "title": "鬧鐘已取消", "value": "07:00",
+                              "caption": "明天早上", "icon": "check"}
+    assert len(run_tool(SKILL_DIR, "alarm_list", {}, env=NOW).card["items"]) == 1
+
+    again = run_tool(SKILL_DIR, "alarm_cancel", {"id": wake_id}, env=NOW)
+    assert again.result["ok"] is False
+
+
+def test_past_alarms_hidden_from_list(run_tool):
+    run_tool(SKILL_DIR, "alarm_set", {"time": "22:30"}, env=NOW)
+    later = {"JOBS_NOW": "2026-12-09T22:45:00"}
+    assert run_tool(SKILL_DIR, "alarm_list", {}, env=later).card["body"] == "目前沒有設定任何鬧鐘。"

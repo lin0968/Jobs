@@ -1,0 +1,68 @@
+/* 設計 Token（docs/ui/body-ui-spec.md §5；自選稿萃取的近似值）
+ *
+ * 尺寸單位 --u：以選稿 1150×800（約 10:7）為基準，1u ＝ 選稿高度的 1/100（選稿上 8px）。
+ * 以 #root 的 container query 單位計算，畫面依「容器」等比縮放：
+ *   - 橫向（平板 4:3、16:10、桌機 16:9）：u = min(1cqh, 容器寬/143.75)，整個選稿版面完整放得下
+ *   - 直向（手機）：改以寬度為主，並由 screens.css 的直向規則把左右排列改成上下排列
+ * 所有尺寸請寫成 calc(N * var(--u))，N 直接用選稿像素 ÷ 8。
+ */
+#root {
+  container-type: size;
+  container-name: root;
+}
+
+.stage,
+.face {
+  --u: min(1cqh, 0.6957cqw);
+}
+@container root (orientation: portrait) {
+  .stage,
+  .face {
+    --u: min(0.94cqw, 0.6cqh);
+  }
+}
+
+:root {
+  color-scheme: light;
+
+  /* 背景：淡藍漸層＋左上暖色柔光 */
+  --bg-top: #eef4fc;
+  --bg-bottom: #d6e6f8;
+  --bg-glow-warm: #fbe6d6;
+  --bg-glow-cool: #c9defa;
+
+  /* 文字（副標已較選稿加深，以符合 WCAG AA 4.5:1） */
+  --text-strong: #1e2a3c;
+  --text-body: #2f3f55;
+  --text-muted: #4f6077;
+  --brand: #405673;
+
+  /* 語意色 */
+  --accent: #3b82e6;
+  --accent-strong: #2f6fcf;
+  --accent-soft: #cfe2fb;
+  --success: #3aa85c;
+  --success-soft: #dff3e5;
+  --warning: #f2b32a;
+  --danger: #e5484d;
+
+  /* 光球 */
+  --orb-blue: #6aaaf2;
+  --orb-cyan: #7fd8f4;
+  --orb-violet: #c9a6ff;
+  --orb-pink: #f2b8ea;
+
+  /* 毛玻璃 */
+  --glass-bg: rgb(255 255 255 / 0.6);
+  --glass-border: rgb(255 255 255 / 0.92);
+  --glass-blur: 18px;
+  --glass-fallback: rgb(245 249 255 / 0.94);
+
+  --radius-pill: 999px;
+
+  /* 字型：不下載網路字型，使用系統中文字型 */
+  --font: "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", "Heiti TC", "Source Han Sans TC", system-ui,
+    sans-serif;
+
+  --ease: cubic-bezier(0.2, 0.7, 0.2, 1);
+}

@@ -1,47 +1,31 @@
-# protocol — 共用通訊協定
+# protocol/ — 自動產生的協定 JSON Schema
 
-core 與前端之間所有訊息格式的**唯一來源**是 `src/jarvis_protocol/models.py`（Pydantic）。
+> ⚠️ **本資料夾的 `schema/*.json` 是自動產生的檔案，請勿手動修改。** 但要提交到版本控制。
 
+協定的**唯一來源**是 Rust crate `agent/crates/jobs-protocol`（serde + schemars）；
+人讀版說明在 `docs/protocol.md`。
+
+## 檔案
+
+| 檔案 | 內容 |
+|------|------|
+| `schema/client_message.schema.json` | web-ui → agent 的 WebSocket 訊息（`ClientMessage`，以 `type` 區分） |
+| `schema/server_message.schema.json` | agent → web-ui 的 WebSocket 訊息（`ServerMessage`，以 `type` 區分） |
+| `schema/ui_snapshot.schema.json` | 畫面狀態 `UiSnapshot`（base / conversation / status） |
+| `schema/card.schema.json` | 對話卡片 `Card`（以 `kind` 區分；技能工具回傳的 `card` 也用這個格式） |
+| `schema/health_response.schema.json` | `GET /api/health` 回應 |
+
+格式為 JSON Schema draft-07（`definitions`），方便 `json-schema-to-typescript` 等工具使用。
+
+## 重新產生
+
+修改 `agent/crates/jobs-protocol/src/lib.rs` 之後：
+
+```powershell
+cd agent
+cargo run -p jobs-protocol --bin export-schema            # 預設輸出到 <repo>/protocol/schema/
+cargo run -p jobs-protocol --bin export-schema -- <資料夾>  # 或指定輸出資料夾
 ```
-src/jarvis_protocol/models.py   ← 只改這裡
-        │ python -m jarvis_protocol.export_schema
-        ▼
-schema/*.json                   ← JSON Schema（自動產生，要提交）
-        │ npm run gen:ts
-        ▼
-ts/*.d.ts                       ← 前端用的 TypeScript 型別（自動產生，要提交）
-```
 
-## 修改協定的步驟
-
-1. 修改 `models.py`；若是不相容的變更，把 `PROTOCOL_VERSION` 加 1
-2. 在 `protocol/` 下執行（使用 core 的 venv）：
-   ```powershell
-   ..\core\.venv\Scripts\python -m jarvis_protocol.export_schema
-   npm run gen:ts
-   npm run check
-   ```
-3. 同步修改 core 與前端，跑 core 測試
-
-## 訊息一覽（WebSocket `/ws`，JSON 文字訊息）
-
-| 方向 | type | 說明 |
-|------|------|------|
-| 客戶端 → core | `hello` | 連線後第一個訊息，宣告 `role`（face / body / debug） |
-| 客戶端 → core | `touch` | 觸控事件（手勢 + 0~1 相對座標） |
-| 客戶端 → core | `text_input` | 文字輸入 |
-| 客戶端 → core | `ping` | 心跳 |
-| core → 客戶端 | `welcome` | 回應 hello，附上 `client_id` 與目前快照 |
-| core → 客戶端 | `state` | 狀態變更廣播（完整 `RobotSnapshot`） |
-| core → 客戶端 | `pong` | 心跳回應 |
-| core → 客戶端 | `error` | 錯誤（`code` + `message`） |
-
-`RobotSnapshot` 每次變更 `revision` +1，前端只要保留最新快照即可渲染（也可存進快取供離線顯示）。
-
-音訊/影像串流尚未定義（WebSocket 二進位 或 WebRTC 待決定）。
-
-## 前端使用方式
-
-```ts
-import type { ServerMessage, ClientMessage, RobotSnapshot } from "../protocol/ts";
-```
+接著通知 web-ui 執行 `npm run gen:protocol` 重新產生 TypeScript 型別，並同步更新 `docs/protocol.md`。
+不相容的變更要把 `PROTOCOL_VERSION` 加 1（agent 會拒絕版本不符的客戶端）。

@@ -1,0 +1,26 @@
+# 開發 / 測試用：全部模擬，不需要任何模型或網路。未提供設定檔時的內建預設即為此檔內容。
+# LLM echo 規則：回覆最後一則 user 訊息；`/tool <name> <json>` 且 tools 有該工具 → 回 tool_call；
+# 最後一則是 tool 訊息 → 回「工具結果：…」。
+llm:
+  default: echo
+  routes:
+    echo:
+      backend: echo
+      models: [echo]
+stt:
+  default: mock
+  routes:
+    mock:
+      backend: mock
+      models: [whisper-1, mock-stt]
+      options:
+        text: 你好，這是模擬的語音辨識結果。
+tts:
+  default: mock
+  routes:
+    mock:
+      backend: mock
+      models: [tts-1, mock-tts]
+      options:
+        duration: 0.3
+        frequency: 440

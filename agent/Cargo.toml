@@ -1,0 +1,29 @@
+[workspace]
+resolver = "2"
+members = ["crates/jobs-protocol", "crates/jobs-core", "crates/jobs-agent"]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2021"
+license = "MIT"
+rust-version = "1.85"
+
+[workspace.dependencies]
+jobs-protocol = { path = "crates/jobs-protocol" }
+jobs-core = { path = "crates/jobs-core" }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+schemars = "1"
+anyhow = "1"
+thiserror = "2"
+async-trait = "0.1"
+tokio = { version = "1", features = ["rt-multi-thread", "macros", "sync", "time", "process", "io-util", "fs", "signal"] }
+tokio-util = "0.7"
+tracing = "0.1"
+uuid = { version = "1", features = ["v4"] }
+reqwest = { version = "0.12", default-features = false, features = ["json", "multipart", "rustls-tls"] }
+tempfile = "3"
+
+[profile.release]
+lto = "thin"
+strip = true

@@ -1,0 +1,44 @@
+[package]
+name = "jobs-agent"
+description = "Ssun JOBS 本機程式：控制 UI、呼叫模型、管理技能與受管進程"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+default-run = "jobs-agent"
+
+[lib]
+name = "jobs_agent"
+path = "src/lib.rs"
+
+[[bin]]
+name = "jobs-agent"
+path = "src/main.rs"
+
+[dependencies]
+jobs-protocol = { workspace = true }
+jobs-core = { workspace = true }
+serde = { workspace = true }
+serde_json = { workspace = true }
+anyhow = { workspace = true }
+tokio = { workspace = true }
+tokio-util = { workspace = true }
+tracing = { workspace = true }
+uuid = { workspace = true }
+axum = { version = "0.8", features = ["ws"] }
+tower-http = { version = "0.6", features = ["cors", "fs", "trace"] }
+futures-util = { version = "0.3", default-features = false, features = ["sink", "std"] }
+clap = { version = "4", features = ["derive", "env"] }
+toml = "0.8"
+tracing-subscriber = { version = "0.3", features = ["env-filter"] }
+
+[target.'cfg(unix)'.dependencies]
+libc = "0.2"
+
+[target.'cfg(windows)'.dependencies]
+windows-sys = { version = "0.61", features = ["Win32_Foundation", "Win32_System_JobObjects", "Win32_Security"] }
+
+[dev-dependencies]
+tempfile = { workspace = true }
+reqwest = { workspace = true }
+tokio-tungstenite = "0.26"

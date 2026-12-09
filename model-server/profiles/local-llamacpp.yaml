@@ -1,0 +1,65 @@
+# 本機 llama.cpp（llama-server）+ faster-whisper + piper。
+# 適用：NVIDIA 6～16GB VRAM、Apple Silicon、或 RAM ≥ 16GB 的 CPU 主機。
+# 前身專案實測：Qwen3.5-4B Q4_K_M GGUF（unsloth/Qwen3.5-4B-MTP-GGUF）表現良好；弱一點的機器用 2B。
+#
+# 準備：
+#   1. 下載 llama.cpp 發行版（CUDA / Vulkan / Metal / CPU 對應版本），讓 llama-server 在 PATH 中，
+#      或把下方 command[0] 改成完整路徑。
+#   2. 把 GGUF 放到 model-server/models/（已在 .gitignore）。
+#   3. pip install -e ".[stt-local]"；piper 另行安裝並下載 zh_CN 語音模型。
+# 若已自行啟動 llama-server，刪掉 launch 區塊即可。
+llm:
+  default: local
+  routes:
+    local:
+      backend: openai_compat
+      models: [qwen3.5-4b, local]
+      options:
+        base_url: http://127.0.0.1:8080/v1
+        model: qwen3.5-4b
+        timeout: 300
+        # 關閉 Qwen 思考模式（對話機器人要求快速回應）
+        extra_body:
+          chat_template_kwargs: {enable_thinking: false}
+      launch:
+        command:
+          - llama-server
+          - -m
+          - models/Qwen3.5-4B-Q4_K_M.gguf
+          - --alias
+          - qwen3.5-4b
+          - --host
+          - 127.0.0.1
+          - --port
+          - "8080"
+          - -c
+          - "16384"
+          - -ngl
+          - all          # 全部層放 GPU；純 CPU 時改成 "0"
+          - --jinja      # 使用模型內建 chat template（tool calling 需要）
+          - --reasoning
+          - "off"
+        ready_url: http://127.0.0.1:8080/health
+        ready_timeout: 300
+stt:
+  default: whisper
+  routes:
+    whisper:
+      backend: faster_whisper
+      models: [whisper-1, whisper-small]
+      options:
+        model_size: small
+        device: auto           # 有 CUDA 用 cuda，否則 cpu
+        compute_type: default  # CPU 建議 int8；CUDA 建議 float16 / int8_float16
+        language: zh
+        download_root: models/whisper
+        preload: true
+tts:
+  default: piper
+  routes:
+    piper:
+      backend: piper
+      models: [tts-1, piper]
+      options:
+        executable: piper
+        model: models/piper/zh_CN-huayan-medium.onnx

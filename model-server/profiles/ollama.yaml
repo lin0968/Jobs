@@ -1,0 +1,34 @@
+# Ollama（Windows / macOS / Linux 安裝最簡單）。先執行：ollama pull qwen3.5:4b（請以 ollama 上的實際標籤為準）
+# Ollama 的 OpenAI 相容端點在 /v1；Ollama 本身常駐，不需要 launch。
+llm:
+  default: ollama
+  routes:
+    ollama:
+      backend: openai_compat
+      models: [qwen3.5-4b, local]
+      options:
+        base_url: http://127.0.0.1:11434/v1
+        model: qwen3.5:4b
+        api_key: ollama        # Ollama 不檢查金鑰，但部分用戶端要求非空
+        timeout: 300
+stt:
+  default: whisper
+  routes:
+    whisper:
+      backend: faster_whisper
+      models: [whisper-1, whisper-small]
+      options:
+        model_size: small
+        device: auto
+        compute_type: default
+        language: zh
+        download_root: models/whisper
+tts:
+  default: piper
+  routes:
+    piper:
+      backend: piper
+      models: [tts-1, piper]
+      options:
+        executable: piper
+        model: models/piper/zh_CN-huayan-medium.onnx

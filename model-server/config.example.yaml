@@ -1,0 +1,111 @@
+# model-server 設定範例。複製成 config.yaml（已在 .gitignore）後修改，
+# 或直接使用 profiles/ 下的現成設定：python -m jobs_model_server serve --config profiles/ollama.yaml
+#
+# - 字串中的 ${VAR} / ${VAR:-預設值} 會以環境變數取代（金鑰不要寫進檔案）。
+# - 任何欄位都可以用環境變數覆寫：JOBS_MS_<區段>__<欄位>，例如
+#     JOBS_MS_SERVER__PORT=9001
+#     JOBS_MS_LLM__DEFAULT=cloud
+#     JOBS_MS_LLM__ROUTES__LOCAL__OPTIONS__BASE_URL=http://127.0.0.1:8080/v1
+#     JOBS_MS_AUTH__API_KEYS='["my-secret"]'
+#   環境變數不分大小寫，所以路由名稱請一律小寫。
+# - JOBS_MS_CONFIG=路徑 可指定設定檔（--config 優先）。
+
+server:
+  host: 127.0.0.1        # 只給本機 agent 用；對外開放（RunPod）時改 0.0.0.0 並設定 auth
+  port: 8001
+  log_level: info
+  health_timeout: 3.0    # /health 對每條路由探測的逾時秒數
+  cors_origins: []
+
+auth:
+  # 非空時，除 /health 外都需要 Authorization: Bearer <key>
+  api_keys: []
+  # api_keys: ["${JOBS_MS_API_KEY}"]
+
+# 三個區段（llm / stt / tts）格式相同：
+#   default: 請求的 model 找不到對應路由時使用的路由名稱（不填取第一條）
+#   routes:
+#     <路由名稱>:
+#       backend: 後端種類（見下）
+#       models: [對外的模型名稱…]   # 請求 model 命中即走這條；/v1/models 會列出
+#       options: {後端專屬選項}
+#       launch:                      # 可選：由 model-server 啟動引擎子程序，關閉時一併結束
+#         command: [執行檔, 參數…]
+#         cwd: 工作目錄
+#         env: {變數: 值}
+#         ready_url: http://…/health  # 回 200～399 才算就緒（/health 期間顯示 starting）
+#         ready_timeout: 600
+#         log_file: logs/xxx.log      # 預設 logs/<kind>-<route>.log
+#
+# 可用後端：
+#   llm: openai_compat（vLLM / llama-server / Ollama / DeepSeek / OpenAI / RunPod）、echo（模擬）
+#   stt: faster_whisper（本機）、openai_compat（轉發）、mock（固定文字）
+#   tts: openai_compat（轉發）、piper（piper CLI）、mock（正弦波 WAV）
+#
+# openai_compat 共通選項：base_url、api_key、model（上游模型名，不填則沿用請求的）、
+#   timeout、headers、verify_tls、health_path（預設 models；空字串不探測）
+#   LLM 另有 extra_body；STT 另有 default_prompt；TTS 另有 voice
+
+llm:
+  default: local
+  routes:
+    local:
+      backend: openai_compat
+      models: [qwen3.5-4b, local]
+      options:
+        base_url: http://127.0.0.1:8080/v1
+        model: qwen3.5-4b
+        extra_body:
+          chat_template_kwargs: {enable_thinking: false}
+      # launch:
+      #   command: [llama-server, -m, models/Qwen3.5-4B-Q4_K_M.gguf, --alias, qwen3.5-4b,
+      #             --host, 127.0.0.1, --port, "8080", -c, "16384", -ngl, all, --jinja]
+      #   ready_url: http://127.0.0.1:8080/health
+    cloud:
+      backend: openai_compat
+      models: [deepseek-chat, cloud]
+      options:
+        base_url: https://api.deepseek.com/v1
+        api_key: ${DEEPSEEK_API_KEY}
+        model: deepseek-chat
+    echo:
+      backend: echo
+      models: [echo]
+      options:
+        prefix: ""
+
+stt:
+  default: whisper
+  routes:
+    whisper:
+      backend: faster_whisper
+      models: [whisper-1]
+      options:
+        model_size: small        # tiny/base/small/medium/large-v3 或本機資料夾
+        device: auto             # auto/cpu/cuda
+        compute_type: default    # int8（CPU）/ float16（CUDA）…
+        language: zh
+        # initial_prompt: 以下是繁體中文的句子。   # 預設即此句；設為 "" 停用
+        download_root: models/whisper
+        preload: false
+    mock:
+      backend: mock
+      models: [mock-stt]
+      options:
+        text: 你好
+
+tts:
+  default: mock
+  routes:
+    mock:
+      backend: mock
+      models: [tts-1, mock-tts]
+      options: {duration: 0.3, frequency: 440}
+    piper:
+      backend: piper
+      models: [piper]
+      options:
+        executable: piper
+        model: models/piper/zh_CN-huayan-medium.onnx
+        # voices: {female: models/piper/a.onnx, male: models/piper/b.onnx}
+        # speaker: 0

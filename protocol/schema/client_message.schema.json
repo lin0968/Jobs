@@ -1,0 +1,270 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "ClientMessage",
+  "description": "客戶端 → agent 的 WebSocket 文字訊息。",
+  "oneOf": [
+    {
+      "description": "連線後第一則訊息。",
+      "type": "object",
+      "properties": {
+        "capabilities": {
+          "$ref": "#/definitions/Capabilities"
+        },
+        "device_id": {
+          "type": "string"
+        },
+        "protocol": {
+          "type": "integer",
+          "format": "uint32",
+          "minimum": 0
+        },
+        "role": {
+          "$ref": "#/definitions/Role"
+        },
+        "screen": {
+          "anyOf": [
+            {
+              "$ref": "#/definitions/Screen"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "type": {
+          "type": "string",
+          "const": "hello"
+        }
+      },
+      "required": [
+        "type",
+        "protocol",
+        "role",
+        "device_id",
+        "capabilities"
+      ]
+    },
+    {
+      "description": "心跳（每 15 秒），`t` 為毫秒時間戳。",
+      "type": "object",
+      "properties": {
+        "t": {
+          "type": "number",
+          "format": "double"
+        },
+        "type": {
+          "type": "string",
+          "const": "ping"
+        }
+      },
+      "required": [
+        "type",
+        "t"
+      ]
+    },
+    {
+      "description": "文字輸入（等同說了這句話）。",
+      "type": "object",
+      "properties": {
+        "text": {
+          "type": "string"
+        },
+        "type": {
+          "type": "string",
+          "const": "user_text"
+        }
+      },
+      "required": [
+        "type",
+        "text"
+      ]
+    },
+    {
+      "description": "觸控產生的語意動作（不送座標）。",
+      "type": "object",
+      "properties": {
+        "action": {
+          "$ref": "#/definitions/UiAction"
+        },
+        "app_id": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "request_id": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "type": {
+          "type": "string",
+          "const": "ui_action"
+        }
+      },
+      "required": [
+        "type",
+        "action"
+      ]
+    },
+    {
+      "description": "開始上傳一段語音；之後的 binary frame 為原始 PCM。",
+      "type": "object",
+      "properties": {
+        "channels": {
+          "type": "integer",
+          "format": "uint8",
+          "maximum": 255,
+          "minimum": 0
+        },
+        "encoding": {
+          "$ref": "#/definitions/AudioEncoding"
+        },
+        "sample_rate": {
+          "type": "integer",
+          "format": "uint32",
+          "minimum": 0
+        },
+        "stream_id": {
+          "type": "string"
+        },
+        "type": {
+          "type": "string",
+          "const": "audio_start"
+        }
+      },
+      "required": [
+        "type",
+        "stream_id",
+        "sample_rate",
+        "channels",
+        "encoding"
+      ]
+    },
+    {
+      "description": "一段語音結束。",
+      "type": "object",
+      "properties": {
+        "reason": {
+          "$ref": "#/definitions/AudioEndReason"
+        },
+        "stream_id": {
+          "type": "string"
+        },
+        "type": {
+          "type": "string",
+          "const": "audio_end"
+        }
+      },
+      "required": [
+        "type",
+        "stream_id",
+        "reason"
+      ]
+    },
+    {
+      "description": "TTS 播放完畢。",
+      "type": "object",
+      "properties": {
+        "type": {
+          "type": "string",
+          "const": "playback_done"
+        },
+        "utterance_id": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "type",
+        "utterance_id"
+      ]
+    }
+  ],
+  "definitions": {
+    "AudioEncoding": {
+      "description": "音訊編碼（目前只有 16-bit little-endian PCM）。",
+      "type": "string",
+      "enum": [
+        "pcm_s16le"
+      ]
+    },
+    "AudioEndReason": {
+      "description": "語音結束原因。",
+      "type": "string",
+      "enum": [
+        "vad",
+        "manual",
+        "timeout"
+      ]
+    },
+    "Capabilities": {
+      "description": "客戶端具備的裝置能力。",
+      "type": "object",
+      "properties": {
+        "camera": {
+          "type": "boolean"
+        },
+        "mic": {
+          "type": "boolean"
+        },
+        "speaker": {
+          "type": "boolean"
+        },
+        "touch": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "mic",
+        "camera",
+        "speaker",
+        "touch"
+      ]
+    },
+    "Role": {
+      "description": "客戶端角色。",
+      "type": "string",
+      "enum": [
+        "body",
+        "face",
+        "debug"
+      ]
+    },
+    "Screen": {
+      "description": "螢幕尺寸（CSS 像素）。",
+      "type": "object",
+      "properties": {
+        "height": {
+          "type": "integer",
+          "format": "uint32",
+          "minimum": 0
+        },
+        "width": {
+          "type": "integer",
+          "format": "uint32",
+          "minimum": 0
+        }
+      },
+      "required": [
+        "width",
+        "height"
+      ]
+    },
+    "UiAction": {
+      "description": "觸控語意動作。`open_app` 需帶 `app_id`。",
+      "type": "string",
+      "enum": [
+        "wake",
+        "cancel",
+        "confirm",
+        "reject",
+        "retry",
+        "dismiss",
+        "go_home",
+        "go_standby",
+        "open_app"
+      ]
+    }
+  }
+}

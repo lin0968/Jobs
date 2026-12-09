@@ -1,0 +1,369 @@
+/* AI 光球（ui/Orb.tsx）：玻璃球＋內部藍色 S 形波浪＋粉紫光暈，背後為扁平同心橢圓波紋。 */
+.orb {
+  --d: calc(34 * var(--u));
+  position: relative;
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: var(--d);
+  height: var(--d);
+  padding: 0;
+  border: none;
+  background: none;
+  border-radius: 50%;
+}
+.orb--xl {
+  --d: calc(48 * var(--u));
+}
+.orb--lg {
+  --d: calc(33 * var(--u));
+}
+.orb--md {
+  --d: calc(28 * var(--u));
+}
+.orb--sm {
+  --d: calc(17 * var(--u));
+}
+.orb--xs {
+  --d: calc(12 * var(--u));
+}
+.orb--button {
+  cursor: pointer;
+}
+.orb--button:active .orb__ball {
+  transform: scale(0.96);
+}
+
+/* ---- 背後的扁平同心橢圓波紋 ---- */
+.orb__rings {
+  position: absolute;
+  left: 50%;
+  top: 56%;
+  width: calc(var(--d) * 3.3);
+  height: calc(var(--d) * 1.05);
+  transform: translate(-50%, -50%) scale(calc(1 + var(--mic-level, 0) * 0.12));
+  transition: transform 0.12s linear;
+  pointer-events: none;
+}
+.orb__rings i {
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  border: calc(var(--d) * 0.011) solid rgb(255 255 255 / 0.9);
+  background: radial-gradient(closest-side, rgb(150 200 255 / 0.32), rgb(150 200 255 / 0.1) 70%, transparent);
+  box-shadow:
+    0 0 calc(var(--d) * 0.06) rgb(120 180 250 / 0.45),
+    inset 0 0 calc(var(--d) * 0.06) rgb(120 180 250 / 0.35);
+}
+.orb__rings i:nth-child(1) {
+  inset: 0;
+  opacity: 0.55;
+}
+.orb__rings i:nth-child(2) {
+  inset: 12% 14%;
+  opacity: 0.75;
+}
+.orb__rings i:nth-child(3) {
+  inset: 24% 27%;
+}
+.orb__rings i:nth-child(4) {
+  inset: 34% 37%;
+  background: radial-gradient(closest-side, rgb(110 175 250 / 0.55), rgb(150 200 255 / 0.2) 75%, transparent);
+}
+
+/* ---- 球體 ---- */
+.orb__ball {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  border-radius: 50%;
+  background:
+    radial-gradient(circle at 50% 108%, rgb(110 180 255 / 0.65), transparent 55%),
+    radial-gradient(circle at 50% 45%, #f7fbff 0%, #e6f0fe 45%, #c4dcfa 80%, #a9cbf5 100%);
+  box-shadow:
+    0 calc(var(--d) * 0.06) calc(var(--d) * 0.16) rgb(70 130 220 / 0.32),
+    0 0 calc(var(--d) * 0.12) rgb(255 255 255 / 0.9),
+    inset 0 calc(var(--d) * -0.05) calc(var(--d) * 0.1) rgb(90 150 240 / 0.35),
+    inset 0 0 0 calc(var(--d) * 0.012) rgb(255 255 255 / 0.85);
+  transition: transform 0.2s var(--ease);
+}
+
+/* S 形藍色波浪（太極式：下半藍、左側白色鼓起、右側藍色鼓起） */
+.orb__swirl {
+  position: absolute;
+  inset: -6% -10%;
+  border-radius: 50%;
+  background: linear-gradient(180deg, transparent 50%, var(--orb-blue) 50%);
+  filter: blur(calc(var(--d) * 0.03));
+  opacity: 0.78;
+}
+.orb__swirl::before,
+.orb__swirl::after {
+  content: "";
+  position: absolute;
+  top: 25%;
+  width: 50%;
+  height: 50%;
+  border-radius: 50%;
+}
+.orb__swirl::before {
+  left: 0;
+  background: #f1f7ff;
+}
+.orb__swirl::after {
+  right: 0;
+  background: linear-gradient(160deg, var(--orb-cyan), var(--orb-blue));
+}
+/* 內部的柔和深度 */
+.orb__core {
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  background: radial-gradient(circle at 70% 30%, rgb(140 215 255 / 0.55), transparent 45%);
+}
+/* 粉紫光暈：在波浪交界處 */
+.orb__glint {
+  position: absolute;
+  left: 18%;
+  top: 34%;
+  width: 46%;
+  height: 26%;
+  border-radius: 50%;
+  background: radial-gradient(closest-side, rgb(242 184 234 / 0.95), rgb(201 166 255 / 0.5) 55%, transparent);
+  filter: blur(calc(var(--d) * 0.03));
+  transform: rotate(-18deg);
+}
+/* 玻璃高光 */
+.orb__shine {
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  background:
+    radial-gradient(ellipse 34% 18% at 34% 18%, rgb(255 255 255 / 0.95), transparent 70%),
+    radial-gradient(ellipse 40% 10% at 55% 92%, rgb(255 255 255 / 0.6), transparent 70%),
+    radial-gradient(circle at 50% 50%, transparent 62%, rgb(255 255 255 / 0.55) 72%, transparent 76%);
+}
+.orb .orb__icon {
+  position: absolute;
+  inset: 21%;
+  width: 58%;
+  height: 58%;
+  stroke-width: 3.2;
+  filter: drop-shadow(0 calc(var(--d) * 0.02) calc(var(--d) * 0.03) rgb(30 60 120 / 0.25));
+}
+
+/* ---- 帶圖示的變體：波浪淡化，突顯圖示 ---- */
+.orb--success .orb__swirl,
+.orb--question .orb__swirl,
+.orb--warning .orb__swirl,
+.orb--working .orb__swirl {
+  opacity: 0.28;
+}
+.orb--success .orb__glint,
+.orb--warning .orb__glint {
+  opacity: 0.3;
+}
+.orb--success .orb__icon {
+  color: var(--success);
+  stroke-width: 3.6;
+}
+.orb--question .orb__icon {
+  color: var(--accent-strong);
+  stroke-width: 3.4;
+}
+.orb--working .orb__icon {
+  color: var(--accent-strong);
+  stroke-width: 2.6;
+  animation: orb-spin 2.4s linear infinite;
+}
+.orb--warning .orb__icon {
+  color: var(--warning);
+  stroke-width: 4.2;
+}
+.orb--warning .orb__ball {
+  background: radial-gradient(circle at 50% 45%, #fffdf6 0%, #fff2d6 55%, #ffdc94 100%);
+  box-shadow:
+    0 0 calc(var(--d) * 0.25) rgb(245 180 50 / 0.55),
+    inset 0 calc(var(--d) * -0.04) calc(var(--d) * 0.1) rgb(245 180 50 / 0.35),
+    inset 0 0 0 calc(var(--d) * 0.012) #fff;
+}
+.orb--warning .orb__swirl {
+  opacity: 0;
+}
+.orb--warning .orb__rings i {
+  background: radial-gradient(closest-side, rgb(255 205 110 / 0.4), rgb(255 220 150 / 0.12) 70%, transparent);
+  box-shadow: 0 0 calc(var(--d) * 0.07) rgb(250 190 80 / 0.5);
+}
+.orb--offline .orb__ball {
+  filter: grayscale(1) opacity(0.65);
+}
+
+/* ---- 動態 ---- */
+/* 聆聽：波紋向外擴散，振幅隨 --mic-level */
+.orb--listening .orb__rings i {
+  animation: ring-ripple 2.4s var(--ease) infinite;
+}
+.orb--listening .orb__rings i:nth-child(1) {
+  animation-delay: 0s;
+}
+.orb--listening .orb__rings i:nth-child(2) {
+  animation-delay: -0.6s;
+}
+.orb--listening .orb__rings i:nth-child(3) {
+  animation-delay: -1.2s;
+}
+.orb--listening .orb__rings i:nth-child(4) {
+  animation-delay: -1.8s;
+}
+.orb--listening .orb__ball {
+  transform: scale(calc(1 + var(--mic-level, 0) * 0.06));
+  transition: transform 0.1s linear;
+}
+.orb--listening .orb__swirl {
+  animation: orb-sway 3s ease-in-out infinite;
+}
+/* 思考：內部波浪旋轉 */
+.orb--thinking .orb__swirl {
+  animation: orb-sway 1.8s ease-in-out infinite;
+}
+.orb--thinking .orb__glint {
+  animation: orb-glint 3.6s ease-in-out infinite;
+}
+.orb--thinking .orb__rings i {
+  animation: ring-shimmer 2.8s ease-in-out infinite;
+}
+.orb--thinking .orb__rings i:nth-child(2) {
+  animation-delay: 0.3s;
+}
+.orb--thinking .orb__rings i:nth-child(3) {
+  animation-delay: 0.6s;
+}
+/* 說話：球體律動、波浪慢轉 */
+.orb--speaking .orb__ball {
+  animation: orb-talk 0.9s ease-in-out infinite alternate;
+}
+.orb--speaking .orb__swirl {
+  animation: orb-sway 3.5s ease-in-out infinite;
+}
+.orb--speaking .orb__rings i {
+  animation: ring-ripple 3s var(--ease) infinite;
+}
+.orb--speaking .orb__rings i:nth-child(2) {
+  animation-delay: -0.75s;
+}
+.orb--speaking .orb__rings i:nth-child(3) {
+  animation-delay: -1.5s;
+}
+.orb--speaking .orb__rings i:nth-child(4) {
+  animation-delay: -2.25s;
+}
+/* 等待：呼吸 */
+.orb--follow_up .orb__ball,
+.orb--idle .orb__ball,
+.orb--question .orb__ball {
+  animation: orb-breathe 3.2s ease-in-out infinite;
+}
+.orb--follow_up .orb__swirl {
+  animation: orb-sway 5s ease-in-out infinite;
+}
+.orb--working .orb__rings i {
+  animation: ring-shimmer 2.4s ease-in-out infinite;
+}
+.orb--success .orb__ball {
+  animation: orb-pop 0.5s var(--ease) both;
+}
+
+@keyframes orb-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+@keyframes orb-sway {
+  0%,
+  100% {
+    transform: rotate(-14deg) scaleX(1.02);
+  }
+  50% {
+    transform: rotate(10deg) scaleX(0.98);
+  }
+}
+@keyframes orb-glint {
+  0%,
+  100% {
+    opacity: 0.9;
+    transform: rotate(-18deg) translateX(0);
+  }
+  50% {
+    opacity: 0.5;
+    transform: rotate(-18deg) translateX(30%);
+  }
+}
+@keyframes ring-ripple {
+  0% {
+    transform: scale(0.92);
+    opacity: 0.45;
+  }
+  50% {
+    opacity: 1;
+  }
+  100% {
+    transform: scale(1.06);
+    opacity: 0.45;
+  }
+}
+@keyframes ring-shimmer {
+  0%,
+  100% {
+    opacity: 0.55;
+  }
+  50% {
+    opacity: 1;
+  }
+}
+@keyframes orb-talk {
+  from {
+    transform: scale(0.975);
+  }
+  to {
+    transform: scale(1.03);
+  }
+}
+@keyframes orb-breathe {
+  0%,
+  100% {
+    transform: scale(0.975);
+  }
+  50% {
+    transform: scale(1.025);
+  }
+}
+@keyframes orb-pop {
+  from {
+    transform: scale(0.8);
+  }
+  to {
+    transform: scale(1);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .orb,
+  .orb * {
+    animation: none !important;
+    transition: none !important;
+  }
+}
+
+/* 小尺寸光球（字幕膠囊、浮動條、12B）：波浪較清楚、顏色較飽和，避免糊成白色 */
+.orb--sm .orb__swirl,
+.orb--xs .orb__swirl {
+  opacity: 1;
+  filter: blur(calc(var(--d) * 0.02));
+}
+.orb--sm .orb__ball,
+.orb--xs .orb__ball {
+  background:
+    radial-gradient(circle at 50% 108%, rgb(90 165 250 / 0.8), transparent 60%),
+    radial-gradient(circle at 50% 45%, #f2f8ff 0%, #d6e7fd 50%, #a9cbf5 100%);
+}

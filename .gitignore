@@ -1,9 +1,28 @@
+# 共用
+.env
+.env.*
+!.env.example
+certs/
+*.log
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/*
+!.vscode/extensions.json
+
+# Node / web-ui
 node_modules/
 dist/
 dev-dist/
+
+# Python
 .venv/
 __pycache__/
 *.egg-info/
 .pytest_cache/
-.env
-certs/
+
+# Rust
+target/
+
+# 執行期資料
+data/

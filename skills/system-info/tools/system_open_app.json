@@ -1,0 +1,16 @@
+{
+  "$schema": "../../schema/tool.schema.json",
+  "name": "system_open_app",
+  "description": "在這台 Windows 電腦上開啟白名單內的應用程式：記事本(notepad)、小算盤(calc)、小畫家(paint)、檔案總管(explorer)。",
+  "parameters": {
+    "type": "object",
+    "properties": {
+      "name": { "type": "string", "description": "應用程式名稱，例如 notepad、calc、記事本、小算盤" }
+    },
+    "required": ["name"]
+  },
+  "exec": { "runtime": "python", "entry": "scripts/open_app.py", "timeout_ms": 10000 },
+  "confirm": false,
+  "long_running": false,
+  "platforms": ["windows"]
+}

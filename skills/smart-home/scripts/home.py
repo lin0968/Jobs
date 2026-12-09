@@ -1,0 +1,307 @@
+#!/usr/bin/env python3
+"""智慧家電工具：home_device_set / home_device_status / home_all_off（exec.args 第一個參數選擇）。
+
+設備清單：$JOBS_DATA_DIR/devices.json（若存在）否則用技能內建的 devices.json。
+設備狀態與驅動：見 drivers.py 與 references/drivers.md。協定見 skills/SPEC.md §4。
+"""
+from __future__ import annotations
+
+import json
+import os
+import sys
+import traceback
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from drivers import DriverError, StateStore, get_driver  # noqa: E402
+
+SKILL_DIR = os.environ.get("JOBS_SKILL_DIR") or os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+
+
+class ToolError(Exception):
+    def __init__(self, message: str, retryable: bool = False) -> None:
+        super().__init__(message)
+        self.retryable = retryable
+
+
+def emit(event: dict) -> None:
+    sys.stdout.write(json.dumps(event, ensure_ascii=False) + "\n")
+    sys.stdout.flush()
+
+
+def read_params() -> dict:
+    raw = sys.stdin.buffer.read().decode("utf-8-sig").strip()
+    if not raw:
+        return {}
+    try:
+        params = json.loads(raw.splitlines()[0])
+    except json.JSONDecodeError as e:
+        raise ToolError(f"參數不是合法的 JSON：{e}") from e
+    if not isinstance(params, dict):
+        raise ToolError("參數必須是 JSON 物件")
+    return params
+
+
+def data_dir() -> str:
+    path = os.environ.get("JOBS_DATA_DIR") or os.path.join(SKILL_DIR, ".data")
+    os.makedirs(path, exist_ok=True)
+    return path
+
+
+def load_registry() -> dict:
+    override = os.path.join(data_dir(), "devices.json")
+    path = override if os.path.isfile(override) else os.path.join(SKILL_DIR, "devices.json")
+    try:
+        with open(path, encoding="utf-8") as f:
+            registry = json.load(f)
+    except (OSError, json.JSONDecodeError) as e:
+        raise ToolError(f"無法讀取設備清單 {path}：{e}") from e
+    if not isinstance(registry.get("devices"), list):
+        raise ToolError("設備清單格式錯誤：缺少 devices 陣列")
+    return registry
+
+
+# ---------- 比對設備 ----------
+
+def norm(text: str) -> str:
+    return text.strip().replace("臺", "台").replace(" ", "").lower()
+
+
+def device_label(dev: dict) -> str:
+    return f"{dev['room']}{dev['name']}"
+
+
+def find_devices(devices: list[dict], room: str | None, query: str | None) -> list[dict]:
+    room_n = norm(room) if room else None
+    query_n = norm(query) if query else None
+    found = []
+    for dev in devices:
+        names = [norm(dev["name"]), *(norm(a) for a in dev.get("aliases") or [])]
+        if room_n and norm(dev["room"]) != room_n:
+            continue
+        if query_n and query_n not in names and query_n != norm(device_label(dev)):
+            continue
+        found.append(dev)
+    return found
+
+
+def pick_device(devices: list[dict], room: str | None, query: str) -> dict:
+    found = find_devices(devices, room, query)
+    if not found and room:  # 例如 room 填錯但 device 已含房間（「客廳冷氣」）
+        found = find_devices(devices, None, query)
+    if len(found) == 1:
+        return found[0]
+    if not found:
+        names = "、".join(device_label(d) for d in devices)
+        where = f"{room}的" if room else ""
+        raise ToolError(f"找不到{where}「{query}」。目前可控制的設備：{names}")
+    rooms = "、".join(d["room"] for d in found)
+    raise ToolError(f"有多個「{query}」（{rooms}），請說是哪個房間的")
+
+
+# ---------- 狀態轉文字 / 卡片 ----------
+
+def fmt_number(x) -> str:
+    return str(int(x)) if isinstance(x, (int, float)) and float(x).is_integer() else str(x)
+
+
+def mode_label(dev: dict, mode: str | None) -> str | None:
+    return (dev.get("modes") or {}).get(mode) if mode else None
+
+
+def state_text(dev: dict, state: dict | None) -> str:
+    if state is None:
+        return "狀態未知（設備沒有回報）"
+    if not state.get("power"):
+        return "關閉"
+    parts = ["開啟"]
+    spec = dev.get("value") or {}
+    if state.get("value") is not None:
+        parts.append(f"{spec.get('label', '設定值')} {fmt_number(state['value'])}{spec.get('unit', '')}")
+    if mode_label(dev, state.get("mode")):
+        parts.append(mode_label(dev, state.get("mode")))
+    return "・".join(parts)
+
+
+def device_card(dev: dict, state: dict, confirmed: bool, summary: str) -> dict:
+    spec = dev.get("value") or {}
+    card = {
+        "kind": "device",
+        "room": dev["room"],
+        "device": dev["name"],
+        "device_icon": dev.get("icon") if dev.get("icon") in ("ac", "light", "fan", "tv") else "generic",
+        "value": "關閉",
+        "confirmed": confirmed,
+        "summary": summary,
+    }
+    if state.get("power"):
+        card["value"] = fmt_number(state["value"]) if state.get("value") is not None else "開啟"
+        if state.get("value") is not None and spec.get("unit"):
+            card["unit"] = spec["unit"]
+        attrs = []
+        if mode_label(dev, state.get("mode")):
+            attrs.append({"icon": f"mode_{state['mode']}", "label": mode_label(dev, state["mode"])})
+        attrs.extend(dev.get("extra_attrs") or [])
+        if attrs:
+            card["attrs"] = attrs
+    return card
+
+
+# ---------- 工具 ----------
+
+def parse_changes(dev: dict, params: dict) -> dict:
+    changes: dict = {}
+    if params.get("power") is not None:
+        if not isinstance(params["power"], bool):
+            raise ToolError("power 必須是 true 或 false")
+        changes["power"] = params["power"]
+    if params.get("value") is not None:
+        spec = dev.get("value")
+        if not spec:
+            raise ToolError(f"{device_label(dev)}沒有可調整的數值")
+        value = params["value"]
+        if isinstance(value, str):
+            try:
+                value = float(value)
+            except ValueError as e:
+                raise ToolError("value 必須是數字") from e
+        if isinstance(value, bool) or not isinstance(value, (int, float)):
+            raise ToolError("value 必須是數字")
+        lo, hi = spec.get("min"), spec.get("max")
+        if (lo is not None and value < lo) or (hi is not None and value > hi):
+            raise ToolError(f"{device_label(dev)}的{spec.get('label', '數值')}只能設定在 "
+                            f"{fmt_number(lo)}–{fmt_number(hi)}{spec.get('unit', '')} 之間")
+        changes["value"] = int(value) if float(value).is_integer() else value
+    if params.get("mode") is not None:
+        modes = dev.get("modes") or {}
+        mode = str(params["mode"]).strip()
+        by_label = {label: key for key, label in modes.items()}
+        by_label.update({label.removesuffix("模式"): key for key, label in modes.items()})
+        if mode in modes:
+            changes["mode"] = mode
+        elif mode in by_label:
+            changes["mode"] = by_label[mode]
+        else:
+            options = "、".join(f"{k}（{v}）" for k, v in modes.items()) or "無"
+            raise ToolError(f"{device_label(dev)}不支援模式「{mode}」，可用：{options}")
+    if not changes:
+        raise ToolError("請至少指定 power、value 或 mode 其中一項")
+    if "power" not in changes:
+        changes["power"] = True  # 調整數值或模式＝開機
+    return changes
+
+
+def home_device_set(params: dict) -> dict:
+    query = params.get("device")
+    if not isinstance(query, str) or not query.strip():
+        raise ToolError("缺少參數 device（設備名稱，例如 冷氣）")
+    room = params.get("room") if isinstance(params.get("room"), str) and params["room"].strip() else None
+    registry = load_registry()
+    dev = pick_device(registry["devices"], room, query)
+    changes = parse_changes(dev, params)
+
+    store = StateStore(data_dir())
+    driver = get_driver(dev.get("driver", "mock"), registry, store)
+    current = driver.read(dev) or store.get_pending(dev["id"]) or dict(dev.get("default_state") or {})
+    desired = {**current, **changes}
+    result = driver.apply(dev, desired)
+    store.save()
+
+    label = device_label(dev)
+    state = result.state or desired
+    described = state_text(dev, state)
+    if result.acknowledged:
+        if not state.get("power"):
+            summary = f"{label}已關閉。"
+        else:
+            summary = f"{label}已開啟，" + "，".join(described.split("・")[1:]) + "。"
+            summary = summary.replace("已開啟，。", "已開啟。")
+        content = f"設備已確認：{label} 現在 {described}。"
+    else:
+        summary = f"已送出指令給{label}，但設備沒有回報，無法確認是否成功。"
+        content = (f"指令已送出但未確認：{label} 期望狀態為 {described}，設備沒有回報。"
+                   f"請告訴使用者「指令已送出」，不要說已設定完成。")
+    return {"content": content, "card": device_card(dev, state, result.acknowledged, summary)}
+
+
+def home_device_status(params: dict) -> dict:
+    registry = load_registry()
+    room = params.get("room") if isinstance(params.get("room"), str) and params["room"].strip() else None
+    query = params.get("device") if isinstance(params.get("device"), str) and params["device"].strip() else None
+    devices = find_devices(registry["devices"], room, query)
+    if not devices:
+        raise ToolError(f"找不到符合的設備（房間：{room or '不限'}，設備：{query or '不限'}）")
+    store = StateStore(data_dir())
+    items, lines, on_count = [], [], 0
+    for dev in devices:
+        state = get_driver(dev.get("driver", "mock"), registry, store).read(dev)
+        text = state_text(dev, state)
+        if state is None and store.get_pending(dev["id"]):
+            text += f"；最後送出的指令：{state_text(dev, store.get_pending(dev['id']))}"
+        if state and state.get("power"):
+            on_count += 1
+        items.append({"label": device_label(dev), "value": text})
+        lines.append(f"- {device_label(dev)}（id={dev['id']}）：{text}")
+    title = f"{room}家電狀態" if room else "家電狀態"
+    body = f"共 {len(devices)} 台設備，{on_count} 台確認開啟中"
+    return {"content": f"{body}：\n" + "\n".join(lines),
+            "card": {"kind": "info", "title": title, "body": body, "items": items}}
+
+
+def home_all_off(_params: dict) -> dict:
+    registry = load_registry()
+    store = StateStore(data_dir())
+    items, unconfirmed, failed = [], [], []
+    for dev in registry["devices"]:
+        label = device_label(dev)
+        try:
+            driver = get_driver(dev.get("driver", "mock"), registry, store)
+            current = driver.read(dev) or store.get_pending(dev["id"]) or dict(dev.get("default_state") or {})
+            result = driver.apply(dev, {**current, "power": False})
+        except DriverError as e:
+            failed.append(label)
+            items.append({"label": label, "value": f"失敗：{e}"})
+            continue
+        if result.acknowledged:
+            items.append({"label": label, "value": "已關閉"})
+        else:
+            unconfirmed.append(label)
+            items.append({"label": label, "value": "指令已送出（未確認）"})
+    store.save()
+
+    if not unconfirmed and not failed:
+        title, body = "已關閉所有家電", f"{len(items)} 台設備皆已確認關閉。"
+    else:
+        title = "關閉指令已送出"
+        notes = []
+        if unconfirmed:
+            notes.append(f"{'、'.join(unconfirmed)}沒有回報，無法確認是否已關閉")
+        if failed:
+            notes.append(f"{'、'.join(failed)}指令送出失敗")
+        body = "；".join(notes) + "。"
+    content = f"{title}。{body}\n" + "\n".join(f"- {i['label']}：{i['value']}" for i in items)
+    if len(failed) == len(items):
+        raise ToolError(f"所有設備的關閉指令都失敗了：{body}", retryable=True)
+    return {"content": content, "card": {"kind": "info", "title": title, "body": body, "items": items}}
+
+
+COMMANDS = {"set": home_device_set, "status": home_device_status, "all_off": home_all_off}
+
+
+def main() -> int:
+    for stream in (sys.stdout, sys.stderr):
+        stream.reconfigure(encoding="utf-8")
+    try:
+        command = sys.argv[1] if len(sys.argv) > 1 else ""
+        if command not in COMMANDS:
+            raise ToolError(f"未知的子指令「{command}」（應為 set / status / all_off）")
+        emit({"type": "result", "ok": True, **COMMANDS[command](read_params())})
+    except (ToolError, DriverError) as e:
+        emit({"type": "result", "ok": False, "error": str(e), "retryable": e.retryable})
+    except Exception as e:
+        traceback.print_exc()
+        emit({"type": "result", "ok": False, "error": f"智慧家電工具內部錯誤：{e}", "retryable": False})
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

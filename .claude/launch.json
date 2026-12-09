@@ -1,6 +1,18 @@
 {
   "version": "0.0.1",
   "configurations": [
-    { "name": "body-app", "runtimeExecutable": "npm", "runtimeArgs": ["run", "dev", "-w", "body-app", "--", "--port", "5184", "--strictPort"], "port": 5184 }
+    {
+      "name": "agent",
+      "runtimeExecutable": "C:/Users/cc/.cargo/bin/cargo.exe",
+      "runtimeArgs": ["run", "--manifest-path", "agent/Cargo.toml", "-p", "jobs-agent", "--", "run", "--config", "agent/jobs.toml"],
+      "env": { "JOBS_WEATHER_MOCK": "1" },
+      "port": 8000
+    },
+    {
+      "name": "web-ui",
+      "runtimeExecutable": "npm",
+      "runtimeArgs": ["run", "dev", "--prefix", "web-ui"],
+      "port": 5173
+    }
   ]
 }

@@ -1,0 +1,60 @@
+# 硬體較弱時：LLM 交給 DeepSeek 雲端，語音在本機用輕量模型。
+# 金鑰以環境變數提供，不要寫進檔案：
+#   PowerShell: $env:DEEPSEEK_API_KEY = "sk-..."
+#   bash:       export DEEPSEEK_API_KEY=sk-...
+llm:
+  default: deepseek
+  routes:
+    deepseek:
+      backend: openai_compat
+      models: [deepseek-chat, cloud]
+      options:
+        base_url: https://api.deepseek.com/v1
+        api_key: ${DEEPSEEK_API_KEY}
+        model: deepseek-chat
+        timeout: 120
+    # 需要時也可加 OpenAI（請求 model: gpt-4o-mini 即走這條）
+    openai:
+      backend: openai_compat
+      models: [gpt-4o-mini]
+      options:
+        base_url: https://api.openai.com/v1
+        api_key: ${OPENAI_API_KEY}
+stt:
+  default: whisper
+  routes:
+    whisper:
+      backend: faster_whisper
+      models: [whisper-1, whisper-base]
+      options:
+        model_size: base       # 弱機器用 tiny / base
+        device: cpu
+        compute_type: int8
+        language: zh
+        download_root: models/whisper
+    # 本機跑不動時改用雲端 STT：把 default 改成 openai
+    openai:
+      backend: openai_compat
+      models: [openai-whisper]
+      options:
+        base_url: https://api.openai.com/v1
+        api_key: ${OPENAI_API_KEY}
+        model: whisper-1
+        default_prompt: 以下是繁體中文的句子。
+tts:
+  default: piper
+  routes:
+    piper:
+      backend: piper
+      models: [tts-1, piper]
+      options:
+        executable: piper
+        model: models/piper/zh_CN-huayan-medium.onnx
+    openai:
+      backend: openai_compat
+      models: [openai-tts]
+      options:
+        base_url: https://api.openai.com/v1
+        api_key: ${OPENAI_API_KEY}
+        model: tts-1
+        voice: alloy

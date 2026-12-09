@@ -1,0 +1,149 @@
+/* 頭部螢幕（role=face）佔位表情：深色背景＋兩隻發光的眼睛，依 mood 改變形狀與動畫 */
+.face {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: calc(8 * var(--u));
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  background: radial-gradient(ellipse at 50% 45%, #13243a, #060b14 75%);
+  cursor: pointer;
+  --eye: #8fd3ff;
+  --eye-glow: rgb(120 200 255 / 0.65);
+}
+.face__eyes {
+  display: flex;
+  gap: calc(26 * var(--u));
+}
+.face__eye {
+  display: block;
+  width: calc(22 * var(--u));
+  height: calc(34 * var(--u));
+  border-radius: calc(11 * var(--u));
+  background: radial-gradient(ellipse at 40% 30%, #ffffff, var(--eye) 45%, #3d8fe0);
+  box-shadow: 0 0 calc(6 * var(--u)) var(--eye-glow);
+  transform-origin: 50% 50%;
+  transition:
+    height 0.25s var(--ease),
+    border-radius 0.25s var(--ease),
+    transform 0.25s var(--ease);
+}
+.face__mouth {
+  width: calc(20 * var(--u));
+  height: calc(1.6 * var(--u));
+  border-radius: var(--radius-pill);
+  background: var(--eye);
+  opacity: 0.35;
+  box-shadow: 0 0 calc(3 * var(--u)) var(--eye-glow);
+  transition: all 0.25s var(--ease);
+}
+.face__note {
+  position: absolute;
+  bottom: calc(6 * var(--u));
+  font-size: calc(4 * var(--u));
+  font-weight: 700;
+  color: rgb(200 220 245 / 0.7);
+}
+.face__note--warn {
+  bottom: calc(12 * var(--u));
+  color: #ffcf70;
+}
+
+/* idle：偶爾眨眼 */
+.face--idle .face__eye {
+  animation: face-blink 5s infinite;
+}
+/* listening：眼睛張大、微微放大 */
+.face--listening .face__eye {
+  height: calc(38 * var(--u));
+  transform: scale(1.06);
+  animation: face-blink 7s infinite;
+}
+.face--listening .face__mouth {
+  width: calc(8 * var(--u));
+  height: calc(8 * var(--u));
+  opacity: 0.5;
+}
+/* thinking：眼睛往上看並左右飄 */
+.face--thinking .face__eyes {
+  animation: face-look 2.4s ease-in-out infinite;
+}
+.face--thinking .face__eye {
+  height: calc(26 * var(--u));
+}
+/* speaking：嘴巴開合 */
+.face--speaking .face__eye {
+  height: calc(28 * var(--u));
+  border-radius: calc(11 * var(--u)) calc(11 * var(--u)) calc(14 * var(--u)) calc(14 * var(--u));
+}
+.face--speaking .face__mouth {
+  width: calc(16 * var(--u));
+  height: calc(6 * var(--u));
+  opacity: 0.8;
+  animation: face-talk 0.32s ease-in-out infinite alternate;
+}
+/* error：琥珀色、眼睛變成斜線 */
+.face--error {
+  --eye: #ffc45c;
+  --eye-glow: rgb(255 190 80 / 0.6);
+}
+.face--error .face__eye {
+  height: calc(10 * var(--u));
+  border-radius: calc(5 * var(--u));
+}
+.face--error .face__eye:first-child {
+  transform: rotate(14deg);
+}
+.face--error .face__eye:last-child {
+  transform: rotate(-14deg);
+}
+/* offline：灰、閉眼 */
+.face--offline {
+  --eye: #5d6b7d;
+  --eye-glow: transparent;
+}
+.face--offline .face__eye {
+  height: calc(3 * var(--u));
+  border-radius: calc(2 * var(--u));
+}
+.face--offline .face__mouth {
+  opacity: 0.15;
+}
+
+@keyframes face-blink {
+  0%,
+  92%,
+  100% {
+    transform: scaleY(1);
+  }
+  95% {
+    transform: scaleY(0.08);
+  }
+}
+@keyframes face-look {
+  0%,
+  100% {
+    transform: translate(calc(-5 * var(--u)), calc(-4 * var(--u)));
+  }
+  50% {
+    transform: translate(calc(5 * var(--u)), calc(-4 * var(--u)));
+  }
+}
+@keyframes face-talk {
+  from {
+    transform: scaleY(0.4);
+  }
+  to {
+    transform: scaleY(1.2);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .face *,
+  .face__eyes {
+    animation: none !important;
+  }
+}

@@ -1,0 +1,13 @@
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+build/
+dist/
+models/
+logs/
+# 本機設定（可能含私密資訊）；請由 config.example.yaml 或 profiles/ 複製
+config.yaml
+.env

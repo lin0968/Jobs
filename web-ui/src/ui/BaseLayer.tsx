@@ -1,0 +1,122 @@
+// 底層：待機（UI-02）、主畫面（UI-01）、功能頁（四大功能內頁不在本次範圍，僅佔位）。
+// 底層種類來自快照 base；點擊只送語意動作，畫面切換等 agent 回推新快照。
+import { useEffect, useRef } from "react";
+import type { AppId, BaseState, UiAction, WeatherBrief } from "../protocol";
+import { fmtDate, fmtTime } from "../hooks/useClock";
+import { Icon, TileArt, WeatherArt } from "./icons";
+
+export const APPS: { id: AppId; label: string }[] = [
+  { id: "camera", label: "雲監視器" },
+  { id: "drive", label: "雲端硬碟" },
+  { id: "docs", label: "文書處理" },
+  { id: "home_butler", label: "智慧管家" },
+];
+
+interface Props {
+  base: BaseState;
+  now: Date;
+  weather: WeatherBrief | null;
+  offline: boolean;
+  cameraStream: MediaStream | null;
+  act: (action: UiAction, extra?: { app_id?: AppId }) => void;
+}
+
+export function BaseLayer({ base, now, weather, offline, cameraStream, act }: Props) {
+  switch (base.kind) {
+    case "standby":
+      return (
+        <section
+          className="standby"
+          role="button"
+          tabIndex={0}
+          aria-label="喚醒"
+          onClick={() => act("wake")}
+          onKeyDown={(e) => (e.key === "Enter" || e.key === " ") && act("wake")}
+        >
+          <div className="standby__blob" aria-hidden="true" />
+          <time className="standby__clock">{fmtTime(now)}</time>
+          <div className="standby__date">{fmtDate(now)}</div>
+          {weather && (
+            <div className="glass pill standby__weather">
+              <WeatherArt icon={weather.icon} />
+              <span className="divider" />
+              <strong>{Math.round(weather.temp_c)}°C</strong>
+              <span>{weather.condition}</span>
+            </div>
+          )}
+          {offline && <div className="offline-note">離線中・顯示上次的資料</div>}
+        </section>
+      );
+    case "home":
+      return (
+        <section className="home">
+          {APPS.map((a) => (
+            <button
+              key={a.id}
+              type="button"
+              className="glass home__tile"
+              onClick={() => act("open_app", { app_id: a.id })}
+            >
+              <TileArt app={a.id} />
+              <span>{a.label}</span>
+            </button>
+          ))}
+        </section>
+      );
+    case "app":
+      return <AppPage appId={base.app_id} cameraStream={cameraStream} />;
+  }
+}
+
+function AppPage({ appId, cameraStream }: { appId: AppId; cameraStream: MediaStream | null }) {
+  if (appId === "camera") return <CameraPage stream={cameraStream} />;
+  const label = APPS.find((a) => a.id === appId)?.label ?? appId;
+  return (
+    <section className="appview appview--empty">
+      <div className="glass card appview__todo">
+        <TileArt app={appId} />
+        <strong>{label}</strong>
+        <span>功能頁開發中</span>
+      </div>
+    </section>
+  );
+}
+
+/** 雲監視器（UI-13 底層）：agent 開啟鏡頭擷取時顯示本機鏡頭預覽，否則顯示佔位畫面 */
+function CameraPage({ stream }: { stream: MediaStream | null }) {
+  const video = useRef<HTMLVideoElement>(null);
+  useEffect(() => {
+    const v = video.current;
+    if (!v) return;
+    v.srcObject = stream;
+    if (stream) void v.play().catch(() => undefined);
+  }, [stream]);
+  return (
+    <section className="appview">
+      <div className="monitor">
+        {stream ? (
+          <video ref={video} className="monitor__video" muted playsInline autoPlay />
+        ) : (
+          <div className="monitor__scene" aria-hidden="true">
+            <i className="monitor__window" />
+            <i className="monitor__lamp" />
+            <i className="monitor__sofa" />
+            <i className="monitor__table" />
+            <span className="monitor__placeholder">
+              <Icon name="camera" />
+              等待監視器畫面
+            </span>
+          </div>
+        )}
+        <span className="monitor__tag">
+          <i className="dot dot--green" />
+          客廳・即時監控
+        </span>
+        <span className="monitor__live">
+          <i className="dot dot--red" />
+          LIVE
+        </span>
+      </div>
+    </section>
+  );
+}

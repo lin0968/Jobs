@@ -1,0 +1,15 @@
+{
+  "$schema": "../../schema/tool.schema.json",
+  "name": "home_device_status",
+  "description": "查詢家電目前狀態；可依房間或設備名稱篩選，都省略則列出全部。",
+  "parameters": {
+    "type": "object",
+    "properties": {
+      "room": { "type": "string", "description": "可選：房間，例如 客廳" },
+      "device": { "type": "string", "description": "可選：設備名稱，例如 冷氣" }
+    }
+  },
+  "exec": { "runtime": "python", "entry": "scripts/home.py", "args": ["status"], "timeout_ms": 15000 },
+  "confirm": false,
+  "long_running": false
+}

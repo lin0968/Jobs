@@ -1,0 +1,161 @@
+//! 內建工具：`ui_navigate`、`skill_read`。
+
+use std::collections::BTreeMap;
+
+use async_trait::async_trait;
+use jobs_protocol::{app_ids, Base};
+use serde_json::{json, Value};
+
+use crate::llm::ToolSpec;
+use crate::tools::{Tool, ToolContext, ToolEffect, ToolOutput};
+
+/// `ui_navigate`：切換畫面（待機、主畫面、某個 app）。
+pub struct UiNavigateTool {
+    spec: ToolSpec,
+}
+
+impl Default for UiNavigateTool {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
+impl UiNavigateTool {
+    pub const NAME: &'static str = "ui_navigate";
+
+    pub fn new() -> Self {
+        Self {
+            spec: ToolSpec {
+                name: Self::NAME.into(),
+                description: "切換螢幕畫面：standby 待機畫面、home 主畫面、app 開啟應用程式（需 app_id：camera 雲監視器、drive 雲端硬碟、docs 文書處理、home_butler 智慧管家）".into(),
+                parameters: json!({
+                    "type": "object",
+                    "properties": {
+                        "target": { "type": "string", "enum": ["standby", "home", "app"], "description": "目標畫面" },
+                        "app_id": { "type": "string", "enum": app_ids::ALL, "description": "target=app 時必填" }
+                    },
+                    "required": ["target"]
+                }),
+            },
+        }
+    }
+}
+
+fn app_label(id: &str) -> &str {
+    match id {
+        app_ids::CAMERA => "雲監視器",
+        app_ids::DRIVE => "雲端硬碟",
+        app_ids::DOCS => "文書處理",
+        app_ids::HOME_BUTLER => "智慧管家",
+        other => other,
+    }
+}
+
+#[async_trait]
+impl Tool for UiNavigateTool {
+    fn spec(&self) -> &ToolSpec {
+        &self.spec
+    }
+    async fn call(&self, args: Value, _ctx: ToolContext) -> ToolOutput {
+        let target = args.get("target").and_then(Value::as_str).unwrap_or("");
+        let (base, label) = match target {
+            "standby" => (Base::Standby, "待機畫面".to_string()),
+            "home" => (Base::Home, "主畫面".to_string()),
+            "app" => {
+                let Some(id) = args.get("app_id").and_then(Value::as_str) else {
+                    return ToolOutput::failure("target=app 時必須提供 app_id", false);
+                };
+                if !app_ids::ALL.contains(&id) {
+                    return ToolOutput::failure(format!("未知的 app_id：{id}"), false);
+                }
+                (Base::App { app_id: id.into() }, app_label(id).to_string())
+            }
+            other => return ToolOutput::failure(format!("未知的 target：{other}"), false),
+        };
+        ToolOutput::success(format!("已切換到{label}")).with_effect(ToolEffect::Navigate(base))
+    }
+}
+
+/// `skill_read`：讀取技能的完整說明（漸進揭露）。
+pub struct SkillReadTool {
+    spec: ToolSpec,
+    bodies: BTreeMap<String, String>,
+}
+
+impl SkillReadTool {
+    pub const NAME: &'static str = "skill_read";
+
+    pub fn new(bodies: BTreeMap<String, String>) -> Self {
+        let names: Vec<&String> = bodies.keys().collect();
+        Self {
+            spec: ToolSpec {
+                name: Self::NAME.into(),
+                description: "讀取某個技能的完整使用說明（SKILL.md）。使用技能前先呼叫。".into(),
+                parameters: json!({
+                    "type": "object",
+                    "properties": {
+                        "name": { "type": "string", "enum": names, "description": "技能名稱" }
+                    },
+                    "required": ["name"]
+                }),
+            },
+            bodies,
+        }
+    }
+}
+
+#[async_trait]
+impl Tool for SkillReadTool {
+    fn spec(&self) -> &ToolSpec {
+        &self.spec
+    }
+    async fn call(&self, args: Value, _ctx: ToolContext) -> ToolOutput {
+        let name = args.get("name").and_then(Value::as_str).unwrap_or("");
+        match self.bodies.get(name) {
+            Some(body) => ToolOutput::success(body.clone()),
+            None => ToolOutput::failure(format!("沒有名為「{name}」的技能"), false),
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[tokio::test]
+    async fn navigate() {
+        let t = UiNavigateTool::new();
+        let out = t
+            .call(
+                json!({"target": "app", "app_id": "camera"}),
+                ToolContext::new("d"),
+            )
+            .await;
+        assert!(out.ok);
+        assert_eq!(
+            out.effects,
+            vec![ToolEffect::Navigate(Base::App {
+                app_id: "camera".into()
+            })]
+        );
+        let out = t
+            .call(
+                json!({"target": "app", "app_id": "nope"}),
+                ToolContext::new("d"),
+            )
+            .await;
+        assert!(!out.ok);
+    }
+
+    #[tokio::test]
+    async fn skill_read() {
+        let t = SkillReadTool::new([("weather".to_string(), "# 天氣".to_string())].into());
+        assert_eq!(
+            t.call(json!({"name": "weather"}), ToolContext::new("d"))
+                .await
+                .content,
+            "# 天氣"
+        );
+        assert!(!t.call(json!({"name": "x"}), ToolContext::new("d")).await.ok);
+    }
+}

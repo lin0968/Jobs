@@ -1,0 +1,115 @@
+/* demo 面板（固定像素：工具 UI，不跟著畫面縮放） */
+.demo-panel {
+  position: absolute;
+  z-index: 100;
+  left: 8px;
+  bottom: 8px;
+  width: 240px;
+  max-height: calc(100% - 16px);
+  overflow: auto;
+  padding: 10px;
+  border-radius: 12px;
+  background: rgb(20 28 40 / 0.88);
+  color: #e6eef8;
+  font: 13px/1.4 system-ui, "Microsoft JhengHei", "PingFang TC", sans-serif;
+  box-shadow: 0 6px 24px rgb(0 0 0 / 0.25);
+}
+.demo-panel__head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.demo-panel__head span {
+  flex: 1;
+  overflow: hidden;
+  font-size: 11px;
+  opacity: 0.75;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.demo-panel__head button {
+  border: none;
+  background: none;
+  color: #fff;
+  font-size: 18px;
+  line-height: 1;
+}
+.demo-panel__section {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin: 10px 0 4px;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  opacity: 0.6;
+}
+.demo-panel__section label {
+  font-weight: 400;
+}
+.demo-panel__scenarios {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 4px;
+}
+.demo-panel__scenarios button,
+.demo-panel li button {
+  border: none;
+  border-radius: 6px;
+  background: rgb(255 255 255 / 0.08);
+  color: inherit;
+  font-size: 13px;
+}
+.demo-panel__scenarios button {
+  padding: 5px 0;
+}
+.demo-panel__note {
+  min-height: 2.8em;
+  margin-top: 6px;
+  font-size: 12px;
+  color: #9fd0ff;
+}
+.demo-panel ul,
+.demo-panel ol {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.demo-panel li button {
+  width: 100%;
+  margin-bottom: 2px;
+  padding: 4px 8px;
+  background: none;
+  text-align: left;
+}
+.demo-panel li button:hover,
+.demo-panel__scenarios button:hover {
+  background: rgb(255 255 255 / 0.14);
+}
+.demo-panel button.is-active {
+  background: #3b82e6;
+  color: #fff;
+}
+.demo-panel__log li {
+  overflow: hidden;
+  font: 11px/1.5 ui-monospace, monospace;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  opacity: 0.85;
+}
+.demo-fab {
+  position: absolute;
+  z-index: 100;
+  left: 8px;
+  bottom: 8px;
+  padding: 6px 10px;
+  border: none;
+  border-radius: 8px;
+  background: rgb(20 28 40 / 0.6);
+  color: #fff;
+  font: 700 12px system-ui, sans-serif;
+  opacity: 0.6;
+}
+.demo-fab:hover {
+  opacity: 1;
+}

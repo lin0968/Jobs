@@ -1,0 +1,16 @@
+[package]
+name = "jobs-protocol"
+description = "Ssun JOBS 通訊協定型別（web-ui ⇄ agent），唯一來源"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+
+[dependencies]
+serde = { workspace = true }
+serde_json = { workspace = true }
+schemars = { workspace = true }
+
+[[bin]]
+name = "export-schema"
+path = "src/bin/export_schema.rs"

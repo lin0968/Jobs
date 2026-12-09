@@ -1,0 +1,69 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://ssun-jobs.local/skills/schema/skill.schema.json",
+  "title": "SKILL.md frontmatter（Skill Spec v1）",
+  "description": "技能資料夾內 SKILL.md 開頭 YAML frontmatter 的格式。見 skills/SPEC.md §2。",
+  "type": "object",
+  "required": ["name", "description", "version"],
+  "properties": {
+    "name": {
+      "description": "技能名稱，必須等於資料夾名，kebab-case。",
+      "type": "string",
+      "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$",
+      "maxLength": 64
+    },
+    "description": {
+      "description": "給模型判斷何時使用此技能的說明（≤ 1024 字）。",
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 1024
+    },
+    "version": {
+      "description": "semver，例如 0.1.0（YAML 中請勿寫成 1.0 這種會被解析成數字的值）。",
+      "type": "string",
+      "pattern": "^(0|[1-9][0-9]*)[.](0|[1-9][0-9]*)[.](0|[1-9][0-9]*)(-[0-9A-Za-z.-]+)?([+][0-9A-Za-z.-]+)?$"
+    },
+    "platforms": {
+      "description": "支援的平台；省略代表全部。",
+      "$ref": "#/$defs/platforms"
+    },
+    "requires": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "runtimes": {
+          "description": "工具需要的執行環境。",
+          "type": "array",
+          "items": { "enum": ["python", "node", "bin"] },
+          "uniqueItems": true
+        },
+        "env": {
+          "description": "需要的環境變數；缺少時 agent 停用此技能並記錄警告。",
+          "type": "array",
+          "items": { "type": "string", "pattern": "^[A-Za-z_][A-Za-z0-9_]*$" },
+          "uniqueItems": true
+        }
+      }
+    },
+    "tags": {
+      "type": "array",
+      "items": { "type": "string", "minLength": 1 },
+      "uniqueItems": true
+    },
+    "license": { "type": "string" },
+    "metadata": { "type": "object" }
+  },
+  "patternProperties": {
+    "^x-": {}
+  },
+  "additionalProperties": false,
+  "$defs": {
+    "platform": { "enum": ["windows", "linux", "macos", "android", "ios"] },
+    "platforms": {
+      "type": "array",
+      "items": { "$ref": "#/$defs/platform" },
+      "minItems": 1,
+      "uniqueItems": true
+    }
+  }
+}

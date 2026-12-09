@@ -1,0 +1,38 @@
+// 文字輸入（觸控備援）：送 user_text，等同說了這句話。
+import { useState, type FormEvent } from "react";
+
+export function TextInputSheet({
+  canSend,
+  onSend,
+  onClose,
+}: {
+  canSend: boolean;
+  onSend: (text: string) => boolean;
+  onClose: () => void;
+}) {
+  const [text, setText] = useState("");
+  const submit = (e: FormEvent) => {
+    e.preventDefault();
+    const t = text.trim();
+    if (t && onSend(t)) setText("");
+  };
+  return (
+    <form className="glass kb-sheet" onSubmit={submit} onClick={(e) => e.stopPropagation()}>
+      <input
+        autoFocus
+        value={text}
+        enterKeyHint="send"
+        onChange={(e) => setText(e.target.value)}
+        onKeyDown={(e) => e.key === "Escape" && onClose()}
+        placeholder={canSend ? "輸入要說的話…" : "未連線，無法送出"}
+        aria-label="文字輸入"
+      />
+      <button type="submit" disabled={!canSend || !text.trim()}>
+        送出
+      </button>
+      <button type="button" className="kb-sheet__close" onClick={onClose} aria-label="關閉">
+        ✕
+      </button>
+    </form>
+  );
+}

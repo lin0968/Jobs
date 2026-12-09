@@ -1,0 +1,62 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://ssun-jobs.local/skills/schema/tool.schema.json",
+  "title": "工具定義 tools/<tool_name>.json（Skill Spec v1）",
+  "description": "OpenAI function-calling 相容的工具定義，加上執行資訊。見 skills/SPEC.md §3。",
+  "type": "object",
+  "required": ["name", "description", "parameters", "exec"],
+  "properties": {
+    "$schema": { "type": "string", "description": "可選：給編輯器用的 schema 參照，agent 忽略。" },
+    "name": {
+      "description": "全域唯一，snake_case，建議以技能名開頭。",
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9]*(_[a-z0-9]+)*$",
+      "maxLength": 64
+    },
+    "description": {
+      "type": "string",
+      "minLength": 1
+    },
+    "parameters": {
+      "description": "參數的 JSON Schema，最外層必須是 object。",
+      "type": "object",
+      "required": ["type"],
+      "properties": {
+        "type": { "const": "object" },
+        "properties": { "type": "object" },
+        "required": { "type": "array", "items": { "type": "string" }, "uniqueItems": true }
+      }
+    },
+    "exec": {
+      "type": "object",
+      "required": ["runtime", "entry"],
+      "additionalProperties": false,
+      "properties": {
+        "runtime": { "enum": ["python", "node", "bin"] },
+        "entry": {
+          "description": "相對於技能資料夾的路徑（使用 /）；runtime=bin 時為可執行檔。",
+          "type": "string",
+          "minLength": 1,
+          "pattern": "^[^/\\\\]",
+          "not": { "pattern": "^[A-Za-z]:|(^|[/\\\\])[.][.]([/\\\\]|$)" }
+        },
+        "args": { "type": "array", "items": { "type": "string" } },
+        "timeout_ms": { "type": "integer", "minimum": 1, "default": 30000 }
+      }
+    },
+    "confirm": { "type": "boolean", "default": false },
+    "confirm_template": {
+      "description": "確認卡問題；{參數名} 以參數值代入。",
+      "type": "string",
+      "minLength": 1
+    },
+    "long_running": { "type": "boolean", "default": false },
+    "platforms": {
+      "type": "array",
+      "items": { "enum": ["windows", "linux", "macos", "android", "ios"] },
+      "minItems": 1,
+      "uniqueItems": true
+    }
+  },
+  "additionalProperties": false
+}

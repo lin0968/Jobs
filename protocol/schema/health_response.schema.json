@@ -1,0 +1,28 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "HealthResponse",
+  "description": "`GET /api/health` 回應。",
+  "type": "object",
+  "properties": {
+    "agent_version": {
+      "type": "string"
+    },
+    "model_online": {
+      "type": "boolean"
+    },
+    "ok": {
+      "type": "boolean"
+    },
+    "protocol": {
+      "type": "integer",
+      "format": "uint32",
+      "minimum": 0
+    }
+  },
+  "required": [
+    "ok",
+    "agent_version",
+    "protocol",
+    "model_online"
+  ]
+}

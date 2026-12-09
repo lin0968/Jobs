@@ -1,0 +1,15 @@
+# 各部分的負責人。請把 @lin0968 換成實際負責的成員（GitHub 帳號或 team）。
+# 修改協定或技能規格時，會自動請相關負責人審查。
+
+*                       @lin0968
+
+/web-ui/                @lin0968
+/agent/                 @lin0968
+/model-server/          @lin0968
+/skills/                @lin0968
+
+# 契約：變更需要多方審查
+/agent/crates/jobs-protocol/  @lin0968
+/protocol/              @lin0968
+/docs/protocol.md       @lin0968
+/skills/SPEC.md         @lin0968

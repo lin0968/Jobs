@@ -1,0 +1,385 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "Card",
+  "description": "對話卡片（以 `kind` 區分）。",
+  "oneOf": [
+    {
+      "description": "UI-05 沉浸式語音回覆。",
+      "type": "object",
+      "properties": {
+        "kind": {
+          "type": "string",
+          "const": "speech"
+        },
+        "text": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "kind",
+        "text"
+      ]
+    },
+    {
+      "description": "UI-06 天氣。",
+      "type": "object",
+      "properties": {
+        "condition": {
+          "type": "string"
+        },
+        "day_label": {
+          "description": "例如「明日天氣」。",
+          "type": "string"
+        },
+        "humidity_pct": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "format": "float"
+        },
+        "icon": {
+          "type": "string"
+        },
+        "kind": {
+          "type": "string",
+          "const": "weather"
+        },
+        "location": {
+          "type": "string"
+        },
+        "rain_pct": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "format": "float"
+        },
+        "summary": {
+          "type": "string"
+        },
+        "temp_c": {
+          "type": "number",
+          "format": "float"
+        },
+        "wind_kmh": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "format": "float"
+        }
+      },
+      "required": [
+        "kind",
+        "location",
+        "day_label",
+        "temp_c",
+        "condition",
+        "icon",
+        "summary"
+      ]
+    },
+    {
+      "description": "UI-06 泛用資訊卡。",
+      "type": "object",
+      "properties": {
+        "body": {
+          "type": "string"
+        },
+        "items": {
+          "type": [
+            "array",
+            "null"
+          ],
+          "items": {
+            "$ref": "#/definitions/InfoItem"
+          }
+        },
+        "kind": {
+          "type": "string",
+          "const": "info"
+        },
+        "summary": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "title": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "kind",
+        "title",
+        "body"
+      ]
+    },
+    {
+      "description": "UI-07 快速完成（鬧鐘、計時器…）。",
+      "type": "object",
+      "properties": {
+        "caption": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "icon": {
+          "$ref": "#/definitions/QuickDoneIcon"
+        },
+        "kind": {
+          "type": "string",
+          "const": "quick_done"
+        },
+        "title": {
+          "type": "string"
+        },
+        "value": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "kind",
+        "title",
+        "value",
+        "icon"
+      ]
+    },
+    {
+      "description": "UI-08 / UI-13 設備控制。`confirmed=false` 只能顯示「指令已送出」。",
+      "type": "object",
+      "properties": {
+        "attrs": {
+          "type": [
+            "array",
+            "null"
+          ],
+          "items": {
+            "$ref": "#/definitions/DeviceAttr"
+          }
+        },
+        "confirmed": {
+          "type": "boolean"
+        },
+        "device": {
+          "type": "string"
+        },
+        "device_icon": {
+          "$ref": "#/definitions/DeviceIcon"
+        },
+        "kind": {
+          "type": "string",
+          "const": "device"
+        },
+        "room": {
+          "type": "string"
+        },
+        "summary": {
+          "type": "string"
+        },
+        "unit": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "value": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "kind",
+        "room",
+        "device",
+        "device_icon",
+        "value",
+        "confirmed",
+        "summary"
+      ]
+    },
+    {
+      "description": "UI-09 等待確認；逾時／斷線＝取消。",
+      "type": "object",
+      "properties": {
+        "cancel_label": {
+          "type": "string"
+        },
+        "confirm_label": {
+          "type": "string"
+        },
+        "detail": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "icon": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "kind": {
+          "type": "string",
+          "const": "confirm"
+        },
+        "question": {
+          "type": "string"
+        },
+        "request_id": {
+          "type": "string"
+        },
+        "timeout_s": {
+          "type": "integer",
+          "format": "uint32",
+          "minimum": 0
+        }
+      },
+      "required": [
+        "kind",
+        "request_id",
+        "question",
+        "confirm_label",
+        "cancel_label",
+        "timeout_s"
+      ]
+    },
+    {
+      "description": "UI-12A / UI-12B 執行中。`progress=null` 表示不確定進度。",
+      "type": "object",
+      "properties": {
+        "cancellable": {
+          "type": "boolean"
+        },
+        "kind": {
+          "type": "string",
+          "const": "working"
+        },
+        "progress": {
+          "description": "0–1；null → 不確定進度（不得假造百分比）。",
+          "type": [
+            "number",
+            "null"
+          ],
+          "format": "float"
+        },
+        "request_id": {
+          "type": "string"
+        },
+        "step": {
+          "type": "string"
+        },
+        "title": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "kind",
+        "request_id",
+        "title",
+        "step",
+        "cancellable",
+        "progress"
+      ]
+    },
+    {
+      "description": "UI-10 任務失敗；至少一個動作。",
+      "type": "object",
+      "properties": {
+        "actions": {
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/ErrorAction"
+          }
+        },
+        "kind": {
+          "type": "string",
+          "const": "error"
+        },
+        "reason": {
+          "type": "string"
+        },
+        "request_id": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "title": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "kind",
+        "title",
+        "reason",
+        "actions"
+      ]
+    }
+  ],
+  "definitions": {
+    "DeviceAttr": {
+      "description": "設備卡的附加屬性。",
+      "type": "object",
+      "properties": {
+        "icon": {
+          "type": "string"
+        },
+        "label": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "icon",
+        "label"
+      ]
+    },
+    "DeviceIcon": {
+      "description": "設備圖示。",
+      "type": "string",
+      "enum": [
+        "ac",
+        "light",
+        "fan",
+        "tv",
+        "generic"
+      ]
+    },
+    "ErrorAction": {
+      "description": "失敗卡可用的動作。",
+      "type": "string",
+      "enum": [
+        "retry",
+        "cancel"
+      ]
+    },
+    "InfoItem": {
+      "description": "資訊卡的一列。",
+      "type": "object",
+      "properties": {
+        "label": {
+          "type": "string"
+        },
+        "value": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "label",
+        "value"
+      ]
+    },
+    "QuickDoneIcon": {
+      "description": "快速完成卡圖示。",
+      "type": "string",
+      "enum": [
+        "alarm",
+        "check",
+        "timer",
+        "reminder"
+      ]
+    }
+  }
+}

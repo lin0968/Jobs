@@ -1,0 +1,15 @@
+{
+  "$schema": "../../schema/tool.schema.json",
+  "name": "alarm_cancel",
+  "description": "取消一個鬧鐘。需要鬧鐘 id；不知道 id 時先呼叫 alarm_list。",
+  "parameters": {
+    "type": "object",
+    "properties": {
+      "id": { "type": "string", "description": "鬧鐘 id（alarm_list 回傳的 id=…）" }
+    },
+    "required": ["id"]
+  },
+  "exec": { "runtime": "python", "entry": "scripts/alarm.py", "args": ["cancel"], "timeout_ms": 10000 },
+  "confirm": false,
+  "long_running": false
+}

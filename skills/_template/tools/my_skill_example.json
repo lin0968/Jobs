@@ -1,0 +1,19 @@
+{
+  "$schema": "../../schema/tool.schema.json",
+  "name": "my_skill_example",
+  "description": "範例工具：把傳入的文字原樣回傳。",
+  "parameters": {
+    "type": "object",
+    "properties": {
+      "text": { "type": "string", "description": "要回傳的文字" }
+    },
+    "required": ["text"]
+  },
+  "exec": {
+    "runtime": "python",
+    "entry": "scripts/example.py",
+    "timeout_ms": 10000
+  },
+  "confirm": false,
+  "long_running": false
+}

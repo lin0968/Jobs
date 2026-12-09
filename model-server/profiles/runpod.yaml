@@ -1,0 +1,50 @@
+# 本機 model-server → RunPod 上的 GPU。兩種用法擇一：
+#
+# A. RunPod Pod 上執行本專案的 Docker 映像（見 Dockerfile，內含 local-vllm-cuda 設定），
+#    它本身就是 OpenAI 相容 API，所以本機三種能力都轉發到同一個網址：
+#      RUNPOD_BASE_URL = https://<pod-id>-8001.proxy.runpod.net/v1
+#      RUNPOD_API_KEY  = 遠端 model-server 的 auth.api_keys 之一
+#
+# B. RunPod Serverless vLLM 端點（只有 LLM）：
+#      RUNPOD_BASE_URL = https://api.runpod.ai/v2/<endpoint-id>/openai/v1
+#      RUNPOD_API_KEY  = RunPod 帳號的 API key
+#    並把下方 stt/tts 的 default 改成本機的 whisper / piper 路由。
+llm:
+  default: runpod
+  routes:
+    runpod:
+      backend: openai_compat
+      models: [qwen3.5-4b, cloud]
+      options:
+        base_url: ${RUNPOD_BASE_URL}
+        api_key: ${RUNPOD_API_KEY}
+        model: ${RUNPOD_LLM_MODEL:-qwen3.5-4b}
+        timeout: 300
+stt:
+  default: runpod
+  routes:
+    runpod:
+      backend: openai_compat
+      models: [whisper-1]
+      options:
+        base_url: ${RUNPOD_BASE_URL}
+        api_key: ${RUNPOD_API_KEY}
+    whisper:
+      backend: faster_whisper
+      models: [whisper-local]
+      options: {model_size: base, device: cpu, compute_type: int8, language: zh}
+tts:
+  default: runpod
+  routes:
+    runpod:
+      backend: openai_compat
+      models: [tts-1]
+      options:
+        base_url: ${RUNPOD_BASE_URL}
+        api_key: ${RUNPOD_API_KEY}
+    piper:
+      backend: piper
+      models: [piper]
+      options:
+        executable: piper
+        model: models/piper/zh_CN-huayan-medium.onnx

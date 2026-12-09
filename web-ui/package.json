@@ -1,0 +1,31 @@
+{
+  "name": "ssun-jobs-web-ui",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Ssun JOBS 機器人電腦的瀏覽器介面（腹部螢幕 body／頭部螢幕 face），由 agent 透過 WebSocket 驅動",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc -p . && vite build",
+    "preview": "vite preview",
+    "typecheck": "tsc -p .",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "gen:protocol": "node scripts/gen-protocol.mjs"
+  },
+  "dependencies": {
+    "react": "^18.3.1",
+    "react-dom": "^18.3.1"
+  },
+  "devDependencies": {
+    "@types/node": "^24.19.4",
+    "@types/react": "^18.3.12",
+    "@types/react-dom": "^18.3.1",
+    "@vitejs/plugin-react": "^6.0.0",
+    "json-schema-to-typescript": "^16.0.0",
+    "typescript": "~5.9.3",
+    "vite": "^8.0.0",
+    "vite-plugin-pwa": "^2.0.0",
+    "vitest": "^5.0.0"
+  }
+}

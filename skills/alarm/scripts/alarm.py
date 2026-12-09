@@ -1,0 +1,241 @@
+#!/usr/bin/env python3
+"""鬧鐘工具：alarm_set / alarm_list / alarm_cancel（由 exec.args 的第一個參數選擇）。
+
+鬧鐘存在 $JOBS_DATA_DIR/alarms.json。本腳本只負責「記錄」，到時間響鈴是 agent 的工作
+（agent 讀同一個檔案排程，格式見 SKILL.md）。協定見 skills/SPEC.md §4。
+
+測試用：環境變數 JOBS_NOW（ISO 8601，例如 2026-12-09T22:00）可固定「現在時間」。
+"""
+from __future__ import annotations
+
+import json
+import os
+import re
+import sys
+import traceback
+import uuid
+from datetime import date, datetime, timedelta
+
+STORE_VERSION = 1
+STORE_FILE = "alarms.json"
+TIME_RE = re.compile(r"^([01]?\d|2[0-3])[:：]([0-5]\d)$")
+DATE_RE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
+WEEKDAYS = "一二三四五六日"
+KEEP_PAST = timedelta(hours=1)  # 過期超過這段時間的鬧鐘在寫入時清掉
+
+
+class ToolError(Exception):
+    def __init__(self, message: str, retryable: bool = False) -> None:
+        super().__init__(message)
+        self.retryable = retryable
+
+
+def emit(event: dict) -> None:
+    sys.stdout.write(json.dumps(event, ensure_ascii=False) + "\n")
+    sys.stdout.flush()
+
+
+def read_params() -> dict:
+    raw = sys.stdin.buffer.read().decode("utf-8-sig").strip()
+    if not raw:
+        return {}
+    try:
+        params = json.loads(raw.splitlines()[0])
+    except json.JSONDecodeError as e:
+        raise ToolError(f"參數不是合法的 JSON：{e}") from e
+    if not isinstance(params, dict):
+        raise ToolError("參數必須是 JSON 物件")
+    return params
+
+
+def now() -> datetime:
+    fixed = os.environ.get("JOBS_NOW")
+    if fixed:
+        return datetime.fromisoformat(fixed).replace(tzinfo=None)
+    return datetime.now().replace(microsecond=0)
+
+
+def data_dir() -> str:
+    path = os.environ.get("JOBS_DATA_DIR") or os.path.join(
+        os.environ.get("JOBS_SKILL_DIR") or os.path.dirname(os.path.dirname(os.path.abspath(__file__))), ".data")
+    os.makedirs(path, exist_ok=True)
+    return path
+
+
+# ---------- 儲存 ----------
+
+def store_path() -> str:
+    return os.path.join(data_dir(), STORE_FILE)
+
+
+def load_alarms() -> list[dict]:
+    try:
+        with open(store_path(), encoding="utf-8") as f:
+            data = json.load(f)
+    except FileNotFoundError:
+        return []
+    except (json.JSONDecodeError, UnicodeDecodeError) as e:
+        raise ToolError(f"鬧鐘資料檔損毀：{e}") from e
+    alarms = data.get("alarms") if isinstance(data, dict) else None
+    return alarms if isinstance(alarms, list) else []
+
+
+def save_alarms(alarms: list[dict]) -> None:
+    cutoff = now() - KEEP_PAST
+    alarms = [a for a in alarms if datetime.fromisoformat(a["at"]) >= cutoff]
+    alarms.sort(key=lambda a: a["at"])
+    tmp = store_path() + ".tmp"
+    with open(tmp, "w", encoding="utf-8") as f:
+        json.dump({"version": STORE_VERSION, "alarms": alarms}, f, ensure_ascii=False, indent=2)
+    os.replace(tmp, store_path())
+
+
+# ---------- 顯示用文字 ----------
+
+def period_word(hour: int) -> str:
+    if hour < 5:
+        return "凌晨"
+    if hour < 11:
+        return "早上"
+    if hour < 13:
+        return "中午"
+    if hour < 18:
+        return "下午"
+    return "晚上"
+
+
+def day_word(d: date, today: date) -> str:
+    delta = (d - today).days
+    if delta == 0:
+        return "今天"
+    if delta == 1:
+        return "明天"
+    if delta == 2:
+        return "後天"
+    return f"{d.month}月{d.day}日（週{WEEKDAYS[d.weekday()]}）"
+
+
+def caption_for(at: datetime) -> str:
+    return f"{day_word(at.date(), now().date())}{period_word(at.hour)}"
+
+
+def describe(alarm: dict) -> str:
+    at = datetime.fromisoformat(alarm["at"])
+    text = f"{caption_for(at)} {at:%H:%M}（id={alarm['id']}）"
+    return text + (f"：{alarm['label']}" if alarm.get("label") else "")
+
+
+# ---------- 工具 ----------
+
+def resolve_at(time_str: str, day: str | None) -> datetime:
+    m = TIME_RE.match(time_str.strip())
+    if not m:
+        raise ToolError("time 必須是 24 小時制 HH:MM，例如 07:00 或 19:30")
+    hour, minute = int(m.group(1)), int(m.group(2))
+    current = now()
+    today = current.date()
+    if day in (None, ""):
+        at = datetime.combine(today, datetime.min.time()).replace(hour=hour, minute=minute)
+        return at if at > current else at + timedelta(days=1)  # 沒指定日期：下一次出現的時間
+    if day == "today":
+        target = today
+    elif day == "tomorrow":
+        target = today + timedelta(days=1)
+    elif DATE_RE.match(day):
+        try:
+            target = date.fromisoformat(day)
+        except ValueError as e:
+            raise ToolError(f"日期不存在：{day}") from e
+    else:
+        raise ToolError("day 必須是 today、tomorrow 或 YYYY-MM-DD")
+    at = datetime.combine(target, datetime.min.time()).replace(hour=hour, minute=minute)
+    if at <= current:
+        raise ToolError(f"{day_word(target, today)} {hour:02d}:{minute:02d} 已經過了，請改設其他時間")
+    return at
+
+
+def alarm_set(params: dict) -> dict:
+    time_str = params.get("time")
+    if not isinstance(time_str, str):
+        raise ToolError("缺少參數 time（HH:MM）")
+    day = params.get("day")
+    if day is not None and not isinstance(day, str):
+        raise ToolError("day 必須是字串")
+    label = params.get("label")
+    label = label.strip() if isinstance(label, str) and label.strip() else None
+
+    at = resolve_at(time_str, day)
+    alarms = load_alarms()
+    existing = next((a for a in alarms if a["at"] == at.isoformat() and a.get("label") == label), None)
+    if existing:
+        alarm, note = existing, "（這個鬧鐘本來就設好了）"
+    else:
+        alarm = {"id": uuid.uuid4().hex[:8], "at": at.isoformat(), "label": label,
+                 "created_at": now().isoformat()}
+        alarms.append(alarm)
+        save_alarms(alarms)
+        note = ""
+    return {
+        "content": f"已設定鬧鐘：{describe(alarm)}{note}",
+        "card": {"kind": "quick_done", "title": "鬧鐘已設定", "value": f"{at:%H:%M}",
+                 "caption": caption_for(at), "icon": "alarm"},
+    }
+
+
+def alarm_list(_params: dict) -> dict:
+    current = now()
+    upcoming = [a for a in load_alarms() if datetime.fromisoformat(a["at"]) > current]
+    upcoming.sort(key=lambda a: a["at"])
+    if not upcoming:
+        return {"content": "目前沒有設定任何鬧鐘。",
+                "card": {"kind": "info", "title": "鬧鐘", "body": "目前沒有設定任何鬧鐘。"}}
+    items = []
+    for a in upcoming:
+        at = datetime.fromisoformat(a["at"])
+        items.append({"label": f"{caption_for(at)} {at:%H:%M}", "value": a.get("label") or "鬧鐘"})
+    lines = "\n".join(f"- {describe(a)}" for a in upcoming)
+    return {
+        "content": f"共有 {len(upcoming)} 個鬧鐘：\n{lines}",
+        "card": {"kind": "info", "title": "鬧鐘", "body": f"共有 {len(upcoming)} 個鬧鐘", "items": items},
+    }
+
+
+def alarm_cancel(params: dict) -> dict:
+    alarm_id = params.get("id")
+    if not isinstance(alarm_id, str) or not alarm_id.strip():
+        raise ToolError("缺少參數 id（可先用 alarm_list 查詢）")
+    alarms = load_alarms()
+    target = next((a for a in alarms if a["id"] == alarm_id.strip()), None)
+    if target is None:
+        raise ToolError(f"找不到 id 為 {alarm_id} 的鬧鐘，請先用 alarm_list 查詢")
+    alarms.remove(target)
+    save_alarms(alarms)
+    at = datetime.fromisoformat(target["at"])
+    return {
+        "content": f"已取消鬧鐘：{describe(target)}",
+        "card": {"kind": "quick_done", "title": "鬧鐘已取消", "value": f"{at:%H:%M}",
+                 "caption": caption_for(at), "icon": "check"},
+    }
+
+
+COMMANDS = {"set": alarm_set, "list": alarm_list, "cancel": alarm_cancel}
+
+
+def main() -> int:
+    for stream in (sys.stdout, sys.stderr):
+        stream.reconfigure(encoding="utf-8")
+    try:
+        command = sys.argv[1] if len(sys.argv) > 1 else ""
+        if command not in COMMANDS:
+            raise ToolError(f"未知的子指令「{command}」（應為 set / list / cancel）")
+        emit({"type": "result", "ok": True, **COMMANDS[command](read_params())})
+    except ToolError as e:
+        emit({"type": "result", "ok": False, "error": str(e), "retryable": e.retryable})
+    except Exception as e:
+        traceback.print_exc()
+        emit({"type": "result", "ok": False, "error": f"鬧鐘工具內部錯誤：{e}", "retryable": False})
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

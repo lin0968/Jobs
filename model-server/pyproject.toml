@@ -1,31 +1,43 @@
+[build-system]
+requires = ["hatchling>=1.21"]
+build-backend = "hatchling.build"
+
 [project]
-name = "jarvis-model-server"
+name = "jobs-model-server"
 version = "0.1.0"
-description = "假維斯模型服務：LLM / STT / TTS / 視覺的統一介面"
+description = "Ssun JOBS 模型閘道：OpenAI 相容的 LLM / STT / TTS API，可切換本地引擎或雲端服務"
+readme = "README.md"
 requires-python = ">=3.11"
 dependencies = [
-  "fastapi>=0.110",
-  "uvicorn[standard]>=0.29",
-  "pydantic>=2.6",
-  "pydantic-settings>=2.2",
-  "python-multipart>=0.0.9",
+    "fastapi>=0.110",
+    "uvicorn[standard]>=0.27",
+    "httpx>=0.27",
+    "pydantic>=2.6",
+    "pydantic-settings>=2.2",
+    "pyyaml>=6.0",
+    "python-multipart>=0.0.9",
 ]
 
 [project.optional-dependencies]
-dev = ["pytest>=8", "httpx>=0.27"]
-# 之後依選定的推論引擎加入，例如：
-# ollama = ["httpx>=0.27"]
-# whisper = ["faster-whisper"]
+# 本機語音辨識（faster-whisper / CTranslate2）；CUDA 需另外安裝對應的 cuBLAS / cuDNN
+stt-local = ["faster-whisper>=1.0"]
+# 較準確的記憶體偵測（沒有時以各平台內建方式推估）
+hardware = ["psutil>=5.9"]
+dev = [
+    "pytest>=8.0",
+    "pytest-asyncio>=0.23",
+    "respx>=0.21",
+    "psutil>=5.9",
+]
 
 [project.scripts]
-jarvis-model-server = "jarvis_models.main:run"
+jobs-model-server = "jobs_model_server.__main__:main"
 
-[build-system]
-requires = ["setuptools>=68"]
-build-backend = "setuptools.build_meta"
-
-[tool.setuptools.packages.find]
-where = ["src"]
+[tool.hatch.build.targets.wheel]
+packages = ["src/jobs_model_server"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "function"
+filterwarnings = ["ignore:.*install `httpx2`"]

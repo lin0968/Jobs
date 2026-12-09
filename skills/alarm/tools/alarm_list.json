@@ -1,0 +1,9 @@
+{
+  "$schema": "../../schema/tool.schema.json",
+  "name": "alarm_list",
+  "description": "列出所有尚未到時間的鬧鐘（含 id，取消鬧鐘時需要）。",
+  "parameters": { "type": "object", "properties": {} },
+  "exec": { "runtime": "python", "entry": "scripts/alarm.py", "args": ["list"], "timeout_ms": 10000 },
+  "confirm": false,
+  "long_running": false
+}
