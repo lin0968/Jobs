@@ -1,6 +1,6 @@
 // 常駐狀態列（選稿每張都有）：品牌 Ssun｜時間、連線、電量、設定齒輪。
 // 連線圖示代表「與 agent（大腦）的連線」，不是 Wi-Fi 訊號強度。
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import type { BatteryInfo } from "../hooks/useBattery";
 import { fmtTime } from "../hooks/useClock";
 import type { LinkState } from "../view/model";
@@ -25,6 +25,19 @@ interface Props {
 
 export function StatusBar(p: Props) {
   const [menu, setMenu] = useState(false);
+  // 點選單外面、按 Esc 都要能關掉選單（不要一直蓋在確認卡上）
+  useEffect(() => {
+    if (!menu) return;
+    const close = () => setMenu(false);
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && close();
+    const t = window.setTimeout(() => document.addEventListener("pointerdown", close), 0);
+    document.addEventListener("keydown", onKey);
+    return () => {
+      window.clearTimeout(t);
+      document.removeEventListener("pointerdown", close);
+      document.removeEventListener("keydown", onKey);
+    };
+  }, [menu]);
   const linkLabel =
     p.link === "online"
       ? p.modelOnline
@@ -73,8 +86,9 @@ export function StatusBar(p: Props) {
         <button
           type="button"
           className="round-btn"
-          aria-label="設定"
+          aria-label="選單"
           aria-expanded={menu}
+          onPointerDown={(e) => e.stopPropagation()}
           onClick={(e) => {
             e.stopPropagation();
             setMenu((m) => !m);
@@ -84,7 +98,12 @@ export function StatusBar(p: Props) {
         </button>
       </div>
       {menu && (
-        <div className="glass quickmenu" role="menu" onClick={(e) => e.stopPropagation()}>
+        <div
+          className="glass quickmenu"
+          role="menu"
+          onPointerDown={(e) => e.stopPropagation()}
+          onClick={(e) => e.stopPropagation()}
+        >
           <button type="button" role="menuitem" onClick={() => (setMenu(false), p.onKeyboard())}>
             <Icon name="keyboard" /> 文字輸入
           </button>

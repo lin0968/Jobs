@@ -1395,3 +1395,8 @@
   right: auto;
   transform: translateX(-50%);
 }
+/* 項目多（7 個以上）的資訊卡：格子縮小，橫式也放得下 */
+.info__items:has(> :nth-child(7)) {
+  font-size: 0.85em;
+  row-gap: calc(1 * var(--u));
+}
