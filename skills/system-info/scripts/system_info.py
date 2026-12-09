@@ -216,7 +216,7 @@ def run() -> dict:
     content = "\n".join(f"- {i['label']}：{i['value']}" for i in items)
     return {
         # 作業系統已在卡片 body；Python 版本只給模型參考，不放卡片
-        "content": f"這台電腦的系統資訊（{os_name()}，Python {platform.python_version()}）：\n{content}",
+        "content": f"這台電腦的系統資訊（{os_name()}，Python {platform.python_version()}，本機時間 {time.strftime('%Y-%m-%d %H:%M')}）：\n{content}",
         "card": {"kind": "info", "title": "系統資訊", "body": os_name(), "items": items},
     }
 

@@ -62,8 +62,19 @@ def load_registry() -> dict:
 
 # ---------- 比對設備 ----------
 
+# 語音辨識或模型常把房間寫成簡體或俗寫
+_VARIANTS = str.maketrans({"臺": "台", "卧": "臥", "厅": "廳", "厨": "廚", "灯": "燈", "电": "電", "视": "視"})
+
+# room 填這些字時，代表「這種設備全部」
+ALL_ROOMS = {"全部", "全家", "所有", "所有房間", "每個房間", "都", "all"}
+
+
 def norm(text: str) -> str:
-    return text.strip().replace("臺", "台").replace(" ", "").lower()
+    return text.strip().translate(_VARIANTS).replace(" ", "").lower()
+
+
+def is_all_rooms(room: str | None) -> bool:
+    return bool(room) and norm(room) in {norm(r) for r in ALL_ROOMS}
 
 
 def device_label(dev: dict) -> str:
@@ -94,8 +105,8 @@ def pick_device(devices: list[dict], room: str | None, query: str) -> dict:
         names = "、".join(device_label(d) for d in devices)
         where = f"{room}的" if room else ""
         raise ToolError(f"找不到{where}「{query}」。目前可控制的設備：{names}")
-    rooms = "、".join(d["room"] for d in found)
-    raise ToolError(f"有多個「{query}」（{rooms}），請說是哪個房間的")
+    rooms = "還是".join(d["room"] for d in found)
+    raise ToolError(f"要哪個房間的{query}呢？{rooms}？也可以說「全部」")
 
 
 # ---------- 狀態轉文字 / 卡片 ----------
@@ -196,10 +207,37 @@ def home_device_set(params: dict) -> dict:
         raise ToolError("缺少參數 device（設備名稱，例如 冷氣）")
     room = params.get("room") if isinstance(params.get("room"), str) and params["room"].strip() else None
     registry = load_registry()
+    if is_all_rooms(room):
+        return set_all(registry, query, params)
     dev = pick_device(registry["devices"], room, query)
-    changes = parse_changes(dev, params)
+    content, card = set_one(registry, StateStore(data_dir()), dev, params)
+    return {"content": content, "card": card}
 
+
+def set_all(registry: dict, query: str, params: dict) -> dict:
+    """同一種設備全部房間一起設定（「全部的燈關掉」）。"""
+    devices = find_devices(registry["devices"], None, query)
+    if not devices:
+        names = "、".join(device_label(d) for d in registry["devices"])
+        raise ToolError(f"找不到「{query}」。目前可控制的設備：{names}")
     store = StateStore(data_dir())
+    items, lines, unconfirmed = [], [], []
+    for dev in devices:
+        content, card = set_one(registry, store, dev, params)
+        lines.append(content)
+        value = card["value"] + (card.get("unit") or "")
+        if not card["confirmed"]:
+            unconfirmed.append(device_label(dev))
+            value = "已送出（未確認）"
+        items.append({"label": device_label(dev), "value": value})
+    body = (f"{'、'.join(unconfirmed)}沒有回報，無法確認是否成功。" if unconfirmed
+            else f"共 {len(devices)} 台，都已確認。")
+    return {"content": "\n".join(lines),
+            "card": {"kind": "info", "title": f"全部的{query}", "body": body, "items": items}}
+
+
+def set_one(registry: dict, store: StateStore, dev: dict, params: dict) -> tuple[str, dict]:
+    changes = parse_changes(dev, params)
     driver = get_driver(dev.get("driver", "mock"), registry, store)
     current = driver.read(dev) or store.get_pending(dev["id"]) or dict(dev.get("default_state") or {})
     desired = {**current, **changes}
@@ -220,7 +258,7 @@ def home_device_set(params: dict) -> dict:
         summary = f"已送出指令給{label}，但設備沒有回報，無法確認是否成功。"
         content = (f"指令已送出但未確認：{label} 期望狀態為 {described}，設備沒有回報。"
                    f"請告訴使用者「指令已送出」，不要說已設定完成。")
-    return {"content": content, "card": device_card(dev, state, result.acknowledged, summary)}
+    return content, device_card(dev, state, result.acknowledged, summary)
 
 
 def home_device_status(params: dict) -> dict:

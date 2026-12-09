@@ -102,3 +102,19 @@ def test_unimplemented_driver_fails_cleanly(run_tool, tmp_path):
     run = run_tool(SKILL_DIR, "home_device_set", {"device": "冷氣", "power": True})
     assert run.result["ok"] is False
     assert "尚未實作" in run.result["error"]
+
+
+def test_simplified_room_name(run_tool):
+    run = run_tool(SKILL_DIR, "home_device_set", {"device": "燈", "room": "卧室", "power": True})
+    assert run.result["ok"] is True
+    assert run.card["room"] == "臥室"
+
+
+def test_all_rooms(run_tool):
+    run = run_tool(SKILL_DIR, "home_device_set", {"device": "燈", "room": "全部", "power": False})
+    assert run.result["ok"] is True
+    assert run.card["kind"] == "info"
+    assert {i["label"] for i in run.card["items"]} == {"客廳燈", "臥室燈"}
+    assert all(i["value"] == "關閉" for i in run.card["items"])
+    status = run_tool(SKILL_DIR, "home_device_status", {"device": "燈"})
+    assert "開啟" not in status.result["content"].split("：", 1)[1]
