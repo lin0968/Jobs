@@ -92,7 +92,7 @@ export function StatusBar(p: Props) {
             <Icon name="apps" /> 應用程式
           </button>
           <button type="button" role="menuitem" onClick={() => (setMenu(false), p.onGoStandby())}>
-            <Icon name="alarm" /> 時鐘待機
+            <Icon name="alarm" /> 回到時鐘
           </button>
         </div>
       )}

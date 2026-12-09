@@ -86,8 +86,13 @@ function AppPage({ appId, cameraStream, onTalk }: { appId: AppId; cameraStream: 
       <div className="glass card appview__todo">
         <TileArt app={appId} />
         <strong>{label}</strong>
-        <span>功能頁開發中</span>
+        <span>這個功能還在準備中，可以先跟我說話</span>
       </div>
+      {/* 未完成的頁面也要能直接說話，不必先退回去 */}
+      <button type="button" className="glass pill monitor__talk" onClick={onTalk}>
+        <Icon name="mic" />
+        跟我說話
+      </button>
     </section>
   );
 }

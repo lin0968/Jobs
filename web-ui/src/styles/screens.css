@@ -1379,3 +1379,19 @@
   background: #9aa7b8;
   box-shadow: none;
 }
+/* 資訊卡格子：標籤太長時換行，不要超出格子 */
+.info__item dt {
+  flex: 0 1 auto;
+  min-width: 0;
+  max-width: 100%;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+/* 「可以繼續說」移到卡片下方中間，不壓卡片右上角 */
+.followup-chip {
+  top: auto;
+  bottom: calc(0.2 * var(--u));
+  left: 50%;
+  right: auto;
+  transform: translateX(-50%);
+}
