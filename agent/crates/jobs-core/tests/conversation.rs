@@ -586,7 +586,7 @@ async fn claim_without_tool_is_retried_then_replaced() {
     let Some(Card::Speech { text }) = ui.conversation.card else {
         panic!("預期文字回答");
     };
-    assert!(text.contains("沒有真的查到或做到"), "{text}");
+    assert!(text.contains("沒有聽懂"), "{text}");
 }
 
 #[tokio::test]

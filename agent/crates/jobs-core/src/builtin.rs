@@ -3,7 +3,7 @@
 use std::collections::BTreeMap;
 
 use async_trait::async_trait;
-use jobs_protocol::{app_ids, Base};
+use jobs_protocol::{app_ids, Base, Card};
 use serde_json::{json, Value};
 
 use crate::llm::ToolSpec;
@@ -27,7 +27,7 @@ impl UiNavigateTool {
         Self {
             spec: ToolSpec {
                 name: Self::NAME.into(),
-                description: "切換螢幕畫面：standby 待機畫面、home 主畫面、app 開啟應用程式（需 app_id：camera 雲監視器、drive 雲端硬碟、docs 文書處理、home_butler 智慧管家）".into(),
+                description: "切換螢幕畫面：standby 時鐘畫面（待機；使用者說「回去」「回到時鐘／看時間的畫面」時用這個）、home 主畫面（四個功能方塊）、app 開啟應用程式（需 app_id：camera 雲監視器、drive 雲端硬碟、docs 文書處理、home_butler 智慧管家）".into(),
                 parameters: json!({
                     "type": "object",
                     "properties": {
@@ -59,7 +59,7 @@ impl Tool for UiNavigateTool {
     async fn call(&self, args: Value, _ctx: ToolContext) -> ToolOutput {
         let target = args.get("target").and_then(Value::as_str).unwrap_or("");
         let (base, label) = match target {
-            "standby" => (Base::Standby, "待機畫面".to_string()),
+            "standby" => (Base::Standby, "時鐘畫面".to_string()),
             "home" => (Base::Home, "主畫面".to_string()),
             "app" => {
                 let Some(id) = args.get("app_id").and_then(Value::as_str) else {
@@ -72,12 +72,23 @@ impl Tool for UiNavigateTool {
             }
             other => return ToolOutput::failure(format!("未知的 target：{other}"), false),
         };
+        // 換頁的結果直接用固定的話說：模型曾在切到主畫面後說「已切換回雲監視器」
+        let speech = match &base {
+            Base::Standby => "好，回到時鐘畫面了。".to_string(),
+            Base::Home => "好，這是主畫面，點方塊可以打開功能。".to_string(),
+            Base::App { app_id } if app_id == "camera" => {
+                "好，打開雲監視器了，畫面要等監視器連上才會出現。".to_string()
+            }
+            Base::App { .. } => format!("好，打開{label}了。"),
+        };
         let mut msg = format!("已切換到{label}");
         if matches!(&base, Base::App { app_id } if app_id == "camera") {
             // 模型看不到監視器是否連上，也不能分析畫面；不可以說「現在可以看到即時畫面了」
             msg.push_str("。畫面要等監視器連上才會出現，你無法得知是否已連上，也看不到畫面內容；只說已切換，請使用者看螢幕");
         }
-        ToolOutput::success(msg).with_effect(ToolEffect::Navigate(base))
+        ToolOutput::success(msg)
+            .with_card(Card::Speech { text: speech })
+            .with_effect(ToolEffect::Navigate(base))
     }
 }
 
