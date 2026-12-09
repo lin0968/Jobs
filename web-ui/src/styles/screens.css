@@ -1213,3 +1213,52 @@
     animation: none !important;
   }
 }
+
+/* ---------------------------------------------------------------- 體驗測試後的補充 */
+/* 待機：告訴第一次使用的人怎麼開始 */
+.standby__hint {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4em;
+  margin-top: calc(3 * var(--u));
+  font-size: calc(3.6 * var(--u));
+  font-weight: 700;
+  color: #6b7c93;
+}
+.standby__hint .icon {
+  width: 1.1em;
+  height: 1.1em;
+}
+/* 主畫面：固定的說話入口 */
+.home__talk {
+  position: absolute;
+  left: 50%;
+  bottom: calc(-4.8 * var(--u));
+  transform: translateX(-50%);
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4em;
+  padding: calc(1 * var(--u)) calc(3.5 * var(--u));
+  font-size: calc(3.6 * var(--u));
+  font-weight: 800;
+  color: var(--accent);
+}
+.home__talk .icon {
+  width: 1.1em;
+  height: 1.1em;
+}
+/* 聆聽／思考：字幕下方放「停止」 */
+.screen--listening .layout__footer,
+.screen--thinking .layout__footer {
+  flex-direction: column;
+  align-items: center;
+  gap: calc(1.5 * var(--u));
+}
+/* 天氣卡被下方回答膠囊擠壓時：主數字與圖示依螢幕高度縮小，數據列不會掉到卡片外 */
+.weather__main .hero-number {
+  font-size: min(calc(26 * var(--u)), 17vh);
+}
+.weather__side .weather-art {
+  max-height: min(calc(28 * var(--u)), 17vh);
+}

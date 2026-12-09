@@ -201,7 +201,7 @@ export class MediaController {
     this.transport.send({ type: "audio_end", stream_id: id, reason });
     // 下一段以等待模式偵測開口（不限時）
     const noise = this.vad.noiseLevel;
-    this.vad = new EnergyVad({ ...DEFAULT_VAD, maxMs: Number.POSITIVE_INFINITY });
+    this.vad = new EnergyVad({ ...DEFAULT_VAD, noSpeechMs: Number.POSITIVE_INFINITY });
     this.vad.prime(noise, false);
     this.set({ streaming: false });
   }

@@ -462,3 +462,8 @@ button:focus-visible,
     animation: none;
   }
 }
+
+/* 文字輸入列打開時，對話內容往上讓出空間，不被輸入列蓋住 */
+.stage--kb .stage__content {
+  bottom: calc(12 * var(--u) + env(safe-area-inset-bottom));
+}

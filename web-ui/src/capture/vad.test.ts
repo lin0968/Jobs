@@ -43,9 +43,9 @@ describe("EnergyVad", () => {
     expect(vad.hasSpeech).toBe(false);
   });
 
-  it("沒說話也只等到 maxMs → end(timeout)", () => {
+  it("沒說話也只等到 noSpeechMs → end(timeout)", () => {
     const vad = new EnergyVad();
-    const events = run(vad, [[0.001, DEFAULT_VAD.maxMs]]);
+    const events = run(vad, [[0.001, DEFAULT_VAD.noSpeechMs]]);
     expect(events).toEqual([{ type: "end", reason: "timeout" }]);
   });
 
@@ -54,6 +54,16 @@ describe("EnergyVad", () => {
     const events = run(vad, [[0.3, 16_000]]);
     expect(events).toEqual([{ type: "speech_start" }, { type: "end", reason: "timeout" }]);
     expect(vad.process(0.3, FRAME)).toBeNull();
+  });
+
+  it("晚開口不會被截斷：maxMs 從開始說話起算", () => {
+    const vad = new EnergyVad();
+    const events = run(vad, [
+      [0.001, 12_000],
+      [0.2, 5000],
+    ]);
+    expect(events).toEqual([{ type: "speech_start" }]);
+    expect(run(vad, [[0.002, 800]])).toEqual([{ type: "end", reason: "vad" }]);
   });
 
   it("背景噪音較大時門檻跟著提高", () => {
@@ -65,7 +75,7 @@ describe("EnergyVad", () => {
 
   it("reset 後可重新偵測", () => {
     const vad = new EnergyVad();
-    run(vad, [[0.001, DEFAULT_VAD.maxMs]]);
+    run(vad, [[0.001, DEFAULT_VAD.noSpeechMs]]);
     vad.reset();
     expect(run(vad, [[0.2, 400]])).toEqual([{ type: "speech_start" }]);
   });

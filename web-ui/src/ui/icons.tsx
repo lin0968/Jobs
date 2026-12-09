@@ -291,9 +291,18 @@ export function WeatherArt({ icon }: { icon: string }) {
     case "overcast":
       body = cloud();
       break;
+    case "drizzle":
+      body = (
+        <>
+          {cloud()}
+          <path d="M32 71l-1.5 3M46 71l-1.5 3M60 71l-1.5 3" stroke="#6aa6ea" strokeWidth="3" strokeLinecap="round" />
+        </>
+      );
+      break;
     case "rain":
     case "rainy":
     case "showers":
+    case "heavy_rain":
       body = (
         <>
           {cloud("url(#wa-dark)")}

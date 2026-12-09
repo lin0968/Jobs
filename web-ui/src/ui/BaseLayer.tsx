@@ -36,6 +36,12 @@ export function BaseLayer({ base, now, weather, offline, cameraStream, act }: Pr
           <div className="standby__blob" aria-hidden="true" />
           <time className="standby__clock">{fmtTime(now)}</time>
           <div className="standby__date">{fmtDate(now)}</div>
+          {!offline && (
+            <div className="standby__hint">
+              <Icon name="mic" />
+              點一下螢幕，跟我說話
+            </div>
+          )}
           {weather && (
             <div className="glass pill standby__weather">
               <WeatherArt icon={weather.icon} />
@@ -61,6 +67,10 @@ export function BaseLayer({ base, now, weather, offline, cameraStream, act }: Pr
               <span>{a.label}</span>
             </button>
           ))}
+          <button type="button" className="glass pill home__talk" onClick={() => act("wake")}>
+            <Icon name="mic" />
+            跟我說話
+          </button>
         </section>
       );
     case "app":

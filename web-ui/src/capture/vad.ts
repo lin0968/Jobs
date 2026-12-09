@@ -3,13 +3,17 @@
 // 規則（對應 docs/protocol.md 的 audio_end.reason）：
 // - 音量超過門檻且持續 minSpeechMs → 判定開始說話
 // - 開始說話後，靜音持續 silenceMs（預設 800 ms）→ 結束，reason = "vad"
-// - 從串流開始累計超過 maxMs（預設 15 s）→ 結束，reason = "timeout"
+// - 開始說話後累計超過 maxMs（預設 15 s）→ 結束，reason = "timeout"（從開口起算，晚開口不會被截斷）
+// - 一直沒開口超過 noSpeechMs（預設 15 s）→ 結束，reason = "timeout"
 // 門檻＝max(絕對門檻, 背景噪音估計 × 倍率)。噪音估計來自開頭 calibrationMs 的校準，
 // 之後只在「未說話且低於門檻」時緩慢更新（避免持續的冷氣聲被當成說話）。
 
 export interface VadOptions {
   silenceMs: number;
+  /** 一段話最長多久（從開始說話起算） */
   maxMs: number;
+  /** 串流開始後一直沒開口，最多等多久 */
+  noSpeechMs: number;
   minSpeechMs: number;
   /** 絕對 RMS 門檻（0..1） */
   minThreshold: number;
@@ -24,6 +28,7 @@ export interface VadOptions {
 export const DEFAULT_VAD: VadOptions = {
   silenceMs: 800,
   maxMs: 15_000,
+  noSpeechMs: 15_000,
   minSpeechMs: 160,
   minThreshold: 0.012,
   noiseFactor: 3,
@@ -35,6 +40,8 @@ export type VadEvent = { type: "speech_start" } | { type: "end"; reason: "vad" |
 
 export class EnergyVad {
   private elapsed = 0;
+  /** 開始說話時的 elapsed */
+  private speechAt = 0;
   private speaking = false;
   private speechRun = 0;
   private silenceRun = 0;
@@ -68,6 +75,7 @@ export class EnergyVad {
         this.speechRun += frameMs;
         if (this.speechRun >= this.opts.minSpeechMs) {
           this.speaking = true;
+          this.speechAt = this.elapsed;
           this.silenceRun = 0;
           event = { type: "speech_start" };
         }
@@ -86,7 +94,8 @@ export class EnergyVad {
       }
     }
 
-    if (this.elapsed >= this.opts.maxMs) {
+    const limit = this.speaking ? this.speechAt + this.opts.maxMs : this.opts.noSpeechMs;
+    if (this.elapsed >= limit) {
       this.ended = true;
       return { type: "end", reason: "timeout" };
     }
@@ -107,10 +116,12 @@ export class EnergyVad {
     this.noise = Math.min(this.opts.maxNoise, noise);
     this.speaking = speaking;
     this.elapsed = this.opts.calibrationMs;
+    this.speechAt = this.elapsed;
   }
 
   reset(): void {
     this.elapsed = 0;
+    this.speechAt = 0;
     this.speaking = false;
     this.speechRun = 0;
     this.silenceRun = 0;

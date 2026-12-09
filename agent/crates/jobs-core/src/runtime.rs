@@ -34,6 +34,8 @@ pub struct ConversationConfig {
     pub error_timeout: Duration,
     /// 沒有喇叭或 TTS 失敗時，回覆顯示多久後進入 follow_up。
     pub no_speaker_delay: Duration,
+    /// 回覆卡片最短顯示時間：TTS 很短或先播完時，仍保留卡片到這個時間才進入 follow_up。
+    pub min_card_display: Duration,
     /// 保留在上下文中的歷史訊息數（user/assistant）。
     pub history_messages: usize,
     /// 是否產生 TTS。
@@ -50,6 +52,7 @@ impl Default for ConversationConfig {
             confirm_timeout: Duration::from_secs(30),
             error_timeout: Duration::from_secs(60),
             no_speaker_delay: Duration::from_millis(3000),
+            min_card_display: Duration::from_millis(6000),
             history_messages: 20,
             tts_enabled: true,
             locale: "zh-TW".into(),

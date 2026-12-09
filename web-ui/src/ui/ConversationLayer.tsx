@@ -55,7 +55,12 @@ function Expanded({ screen, act, wake, speaking }: { screen: Screen; act: Act; w
           variant="orb"
           headline="我在聽…"
           hero={<Orb variant="listening" size="lg" />}
-          footer={screen.transcript ? <CaptionPill>{screen.transcript}</CaptionPill> : null}
+          footer={
+            <>
+              {screen.transcript ? <CaptionPill>{screen.transcript}</CaptionPill> : null}
+              <CancelLink onClick={() => act("cancel")} label="停止" />
+            </>
+          }
         />
       );
     case "thinking":
@@ -64,7 +69,12 @@ function Expanded({ screen, act, wake, speaking }: { screen: Screen; act: Act; w
           variant="orb"
           headline="思考中…"
           hero={<Orb variant="thinking" size="lg" />}
-          footer={screen.transcript ? <CaptionPill>{screen.transcript}</CaptionPill> : null}
+          footer={
+            <>
+              {screen.transcript ? <CaptionPill>{screen.transcript}</CaptionPill> : null}
+              <CancelLink onClick={() => act("cancel")} label="停止" />
+            </>
+          }
         />
       );
     case "speech":

@@ -82,6 +82,8 @@ struct State {
     retry: Option<RetryInfo>,
     /// 等待 playback_done 的 utterance。
     utterance: Option<String>,
+    /// 目前回覆卡片開始顯示的時間（最短顯示時間用）。
+    card_shown_at: Option<std::time::Instant>,
     mic_on: bool,
     history: Vec<ChatMessage>,
 }
@@ -121,6 +123,7 @@ impl Conversation {
                     confirm: None,
                     retry: None,
                     utterance: None,
+                    card_shown_at: None,
                     mic_on: false,
                     history: vec![],
                 }),
@@ -266,7 +269,16 @@ impl Conversation {
         if st.utterance.as_deref() == Some(utterance_id) {
             st.utterance = None;
             if st.phase == Phase::Responding {
-                self.go_follow_up(&mut st);
+                let min = self.inner.rt.conversation.min_card_display;
+                let shown = st.card_shown_at.map(|t| t.elapsed()).unwrap_or(min);
+                if shown < min {
+                    // 語音比最短顯示時間短：卡片再留一下
+                    let epoch = st.epoch;
+                    drop(st);
+                    self.schedule(min - shown, epoch, Phase::FollowUp);
+                } else {
+                    self.go_follow_up(&mut st);
+                }
             }
         }
     }
@@ -566,9 +578,13 @@ impl Conversation {
             let e = self
                 .inner
                 .transition(&mut st, Phase::Responding, transcript, Some(card));
+            st.card_shown_at = Some(std::time::Instant::now());
             (e, st.caps.speaker)
         };
-        let delay = rt.conversation.no_speaker_delay;
+        let delay = rt
+            .conversation
+            .no_speaker_delay
+            .max(rt.conversation.min_card_display);
         let speech = rt
             .speech
             .clone()

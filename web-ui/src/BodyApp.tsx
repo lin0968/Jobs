@@ -43,7 +43,7 @@ export function BodyApp({ api, fixedTime, demoBattery, overlay }: Props) {
   const online = view.link === "online";
 
   return (
-    <main className="stage" data-ui={label} onPointerDown={api.userGesture}>
+    <main className={kbOpen ? "stage stage--kb" : "stage"} data-ui={label} onPointerDown={api.userGesture}>
       <div className="stage__bg" aria-hidden="true" />
 
       <StatusBar

@@ -99,6 +99,7 @@ model-server（Python，預設 127.0.0.1:8001）或任何 OpenAI 相容雲端服
 | `error` | `request_id?`, `title`, `reason`, `actions: ("retry" \| "cancel")[]` | UI-10；至少一個動作 |
 
 `icon` 欄位一律為語意名稱（例如 `sunny`、`partly_cloudy`、`rain`、`alarm`、`ac`），由 web-ui 對應到圖示。
+天氣圖示名稱：`sunny`、`partly_cloudy`、`cloudy`、`fog`、`drizzle`、`rain`、`heavy_rain`、`thunderstorm`、`snow`；web-ui 不認得的名稱顯示為 `partly_cloudy`。
 
 ## 5. HTTP API（agent，前綴 `/api`）
 
@@ -139,6 +140,7 @@ agent 只依賴上列 OpenAI 相容端點，因此可直接把 base_url 換成 D
 - error 卡：可重試的錯誤顯示 `[retry, cancel]`，否則只有 `[cancel]`；`error_timeout_s` 後自動關閉。
 - STT 結果為空時，靜默回到 `idle`。
 - 客戶端一直沒送 `playback_done` 時，`follow_up_timeout_s` 後由安全計時器切到 `follow_up`。
+- 回覆卡片至少顯示 `min_card_display_ms`（預設 6000）才進入 `follow_up`；語音比這短或先播完時，卡片仍保留到時間到。
 - web-ui：phase 與 card 不一致時以 card 為準；斷線時只顯示快取的 base 並加上離線標示，不顯示快取的對話層。
 
 ## 8. 典型流程

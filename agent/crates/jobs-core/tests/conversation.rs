@@ -118,6 +118,7 @@ fn fast_config() -> ConversationConfig {
         confirm_timeout: Duration::from_millis(500),
         error_timeout: Duration::from_secs(5),
         no_speaker_delay: Duration::from_millis(100),
+        min_card_display: Duration::ZERO,
         ..Default::default()
     }
 }
@@ -131,12 +132,16 @@ struct Fixture {
 }
 
 fn fixture(caps: Capabilities) -> Fixture {
+    fixture_with(caps, fast_config())
+}
+
+fn fixture_with(caps: Capabilities, cfg: ConversationConfig) -> Fixture {
     let mock = Arc::new(MockProvider::new());
     let ac_calls = Arc::new(AtomicUsize::new(0));
     let mut b = RuntimeBuilder::new();
     b.set_llm(mock.clone())
         .set_speech(Some(mock.clone()))
-        .set_conversation_config(fast_config())
+        .set_conversation_config(cfg)
         .add_tool(Arc::new(AlarmTool(spec("alarm_set", "設定鬧鐘"))))
         .add_tool(Arc::new(AcOffTool(
             spec("ac_off", "關閉冷氣"),
@@ -433,6 +438,28 @@ async fn tts_then_playback_done() {
         next_msg(&mut f.rx).await,
         ServerMessage::Capture { mic: true, .. }
     ));
+}
+
+#[tokio::test]
+async fn short_speech_keeps_card_for_min_display() {
+    let cfg = ConversationConfig {
+        min_card_display: Duration::from_millis(400),
+        ..fast_config()
+    };
+    let mut f = fixture_with(caps(true, true), cfg);
+    f.mock.push_text("好");
+    f.conv.user_text("嗨");
+    wait_phase(&mut f.rx, Phase::Responding).await;
+    let start = std::time::Instant::now();
+    let id = loop {
+        if let ServerMessage::PlayAudio { utterance_id, .. } = next_msg(&mut f.rx).await {
+            break utterance_id;
+        }
+    };
+    // 語音立刻播完，卡片仍要留到最短顯示時間
+    f.conv.playback_done(&id);
+    wait_phase(&mut f.rx, Phase::FollowUp).await;
+    assert!(start.elapsed() >= Duration::from_millis(350));
 }
 
 #[tokio::test]

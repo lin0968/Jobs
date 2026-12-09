@@ -85,15 +85,14 @@ export function StatusBar(p: Props) {
       </div>
       {menu && (
         <div className="glass quickmenu" role="menu" onClick={(e) => e.stopPropagation()}>
-          <div className="quickmenu__title">系統設定（尚未開放）</div>
           <button type="button" role="menuitem" onClick={() => (setMenu(false), p.onKeyboard())}>
             <Icon name="keyboard" /> 文字輸入
           </button>
           <button type="button" role="menuitem" onClick={() => (setMenu(false), p.onGoHome())}>
-            <Icon name="home" /> 主畫面
+            <Icon name="home" /> 應用程式
           </button>
           <button type="button" role="menuitem" onClick={() => (setMenu(false), p.onGoStandby())}>
-            <Icon name="alarm" /> 待機畫面
+            <Icon name="alarm" /> 時鐘待機
           </button>
         </div>
       )}
