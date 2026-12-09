@@ -1477,12 +1477,43 @@
   text-align: start;
   line-height: 1.5;
 }
-/* 打字模式：狀態列已有麥克風圖示，「可以繼續說」不要疊在回答上 */
+/* 打字模式：「可以繼續說」會疊在回答上，改由輸入列顯示「麥克風在聽」（TextInputSheet 的 listening） */
 .stage:has(.kb-sheet) .followup-chip {
   display: none;
+}
+/* 天氣卡：底下那列（降雨／風速／濕度）不可以被壓出卡片，空間不夠時讓回答往下 */
+.screen--weather .layout__hero {
+  flex: 1 0 auto;
+}
+.kb-sheet--listening input::placeholder {
+  color: var(--accent);
+  font-weight: 800;
+  opacity: 1;
+}
+/* 常駐的打字入口（左下角） */
+.kb-fab {
+  position: absolute;
+  z-index: 40;
+  left: var(--pad-x);
+  bottom: calc(2 * var(--u) + env(safe-area-inset-bottom));
+  min-height: 44px;
+  padding: calc(1 * var(--u)) calc(2.5 * var(--u));
+  border: 0;
+  border-radius: var(--radius-pill);
+  background: rgb(255 255 255 / 0.85);
+  box-shadow: 0 2px 10px rgb(40 80 140 / 0.15);
+  font: inherit;
+  font-size: max(15px, calc(3.4 * var(--u)));
+  font-weight: 800;
+  color: var(--accent);
+  cursor: pointer;
 }
 @container root (orientation: portrait) {
   .caption--open {
     font-size: calc(6 * var(--u));
   }
+}
+/* 打字模式：輸入列佔掉底部，上方卡片縮小一點，回答才不會被擠到輸入列底下 */
+.stage:has(.kb-sheet) .convo--expanded .layout__hero > .card {
+  zoom: 0.85;
 }

@@ -2,15 +2,20 @@
 import { useState, type FormEvent } from "react";
 
 export function TextInputSheet({
+  initial = "",
+  listening = false,
   canSend,
   onSend,
   onClose,
 }: {
+  initial?: string;
+  /** 麥克風正在等追問：只看畫面的人要知道現在說話也會被收到 */
+  listening?: boolean;
   canSend: boolean;
   onSend: (text: string) => boolean;
   onClose: () => void;
 }) {
-  const [text, setText] = useState("");
+  const [text, setText] = useState(initial);
   const submit = (e: FormEvent) => {
     e.preventDefault();
     const t = text.trim();
@@ -18,7 +23,7 @@ export function TextInputSheet({
   };
   return (
     <form
-      className="glass kb-sheet"
+      className={listening ? "glass kb-sheet kb-sheet--listening" : "glass kb-sheet"}
       onSubmit={submit}
       // 按 ✕ 或點輸入列時不可以傳到底下（會把回答一起收掉）
       onPointerDown={(e) => e.stopPropagation()}
@@ -30,7 +35,7 @@ export function TextInputSheet({
         enterKeyHint="send"
         onChange={(e) => setText(e.target.value)}
         onKeyDown={(e) => e.key === "Escape" && onClose()}
-        placeholder={canSend ? "輸入要說的話…" : "未連線，無法送出"}
+        placeholder={!canSend ? "未連線，無法送出" : listening ? "🎤 麥克風在聽：可以直接說，或在這裡打字…" : "輸入要說的話…"}
         aria-label="文字輸入"
       />
       <button type="submit" disabled={!canSend || !text.trim()}>

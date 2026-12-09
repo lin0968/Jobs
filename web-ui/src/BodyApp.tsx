@@ -1,5 +1,5 @@
 // 腹部螢幕（role=body）：狀態列＋底層＋對話層。畫面是快照的純函式（view/model.ts）。
-import { useCallback, useMemo, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
 import { CONFIG } from "./config";
 import type { AgentApi } from "./connection/useAgent";
 import { useBattery, type BatteryInfo } from "./hooks/useBattery";
@@ -22,7 +22,30 @@ export function BodyApp({ api, fixedTime, demoBattery, overlay }: Props) {
   const now = useClock(fixedTime);
   const realBattery = useBattery(!demoBattery);
   const battery = demoBattery ?? realBattery;
-  const [kbOpen, setKbOpen] = useState(CONFIG.debug);
+  // 打字模式記在這台裝置上（聽障或不方便說話的人，下次打開就是輸入列）
+  const [kbOpen, setKbOpenRaw] = useState(() => CONFIG.debug || readKbPref());
+  const [kbInitial, setKbInitial] = useState("");
+  const setKbOpen = useCallback((next: boolean | ((o: boolean) => boolean)) => {
+    setKbOpenRaw((o) => {
+      const v = typeof next === "function" ? next(o) : next;
+      writeKbPref(v);
+      return v;
+    });
+  }, []);
+  // 接了實體鍵盤：直接打字就打開輸入列，第一個字不會掉
+  useEffect(() => {
+    if (kbOpen) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.ctrlKey || e.metaKey || e.altKey || e.isComposing || e.key.length !== 1 || e.key === " ") return;
+      const t = e.target as HTMLElement | null;
+      if (t && (t.tagName === "INPUT" || t.tagName === "TEXTAREA" || t.isContentEditable)) return;
+      e.preventDefault();
+      setKbInitial(e.key);
+      setKbOpen(true);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [kbOpen, setKbOpen]);
 
   const view = useMemo(() => toAppView(api.snapshot, api.link, api.offline), [api.snapshot, api.link, api.offline]);
   const { send } = api;
@@ -83,7 +106,31 @@ export function BodyApp({ api, fixedTime, demoBattery, overlay }: Props) {
         </div>
       )}
 
-      {kbOpen && <TextInputSheet canSend={online} onSend={(text) => send({ type: "user_text", text })} onClose={() => setKbOpen(false)} />}
+      {kbOpen ? (
+        <TextInputSheet
+          initial={kbInitial}
+          listening={!!view.layer && (view.layer.awaitingFollowUp || view.layer.screen.id === "listening" || view.layer.screen.id === "follow_up")}
+          canSend={online}
+          onSend={(text) => send({ type: "user_text", text })}
+          onClose={() => {
+            setKbInitial("");
+            setKbOpen(false);
+          }}
+        />
+      ) : (
+        // 打字入口常駐在角落：不知道齒輪選單的人也找得到
+        <button
+          type="button"
+          className="kb-fab"
+          onPointerDown={(e) => e.stopPropagation()}
+          onClick={(e) => {
+            e.stopPropagation();
+            setKbOpen(true);
+          }}
+        >
+          ⌨ 打字
+        </button>
+      )}
 
       {CONFIG.debug && (
         <div className="debug-tag">
@@ -94,4 +141,20 @@ export function BodyApp({ api, fixedTime, demoBattery, overlay }: Props) {
       {overlay?.(label)}
     </main>
   );
+}
+
+const KB_PREF = "ssun.keyboard";
+function readKbPref(): boolean {
+  try {
+    return localStorage.getItem(KB_PREF) === "1";
+  } catch {
+    return false;
+  }
+}
+function writeKbPref(on: boolean) {
+  try {
+    localStorage.setItem(KB_PREF, on ? "1" : "0");
+  } catch {
+    // 私密瀏覽等情況存不了，不影響使用
+  }
 }

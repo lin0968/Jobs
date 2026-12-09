@@ -38,7 +38,7 @@ export function ConversationLayer({ layer, act, speaking }: Props) {
       {layer.awaitingFollowUp && (
         <div className="followup-chip" role="status">
           <Wave />
-          可以繼續說
+          麥克風在聽・可以繼續說
         </div>
       )}
     </section>
