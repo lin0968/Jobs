@@ -262,13 +262,19 @@ impl Conversation {
                     None => tracing::debug!(device = %self.inner.device_id, "沒有可重試的工作"),
                 }
             }
-            UiAction::GoHome => self.navigate(Base::Home),
+            UiAction::GoHome => {
+                self.end_follow_up();
+                self.navigate(Base::Home);
+            }
             UiAction::GoStandby => {
                 self.cancel();
                 self.navigate(Base::Standby);
             }
             UiAction::OpenApp => match app_id.filter(|a| !a.is_empty()) {
-                Some(app_id) => self.navigate(Base::App { app_id }),
+                Some(app_id) => {
+                    self.end_follow_up();
+                    self.navigate(Base::App { app_id });
+                }
                 None => tracing::warn!(device = %self.inner.device_id, "open_app 缺少 app_id"),
             },
         }
@@ -303,6 +309,15 @@ impl Conversation {
         self.inner.cancel_turn(&mut st);
         self.inner.stop_audio(&mut st);
         self.go_idle(&mut st);
+    }
+
+    /// 使用者自己點了畫面（回首頁、開應用程式）＝不打算再追問：結束 follow_up，
+    /// 免得「我在這裡」繼續蓋住使用者剛選的畫面。處理中的工作不受影響。
+    fn end_follow_up(&self) {
+        let mut st = self.lock();
+        if st.phase == Phase::FollowUp {
+            self.go_idle(&mut st);
+        }
     }
 
     /// 切換底層畫面（不影響進行中的對話）。
@@ -938,14 +953,26 @@ impl ToolExecutor for TurnExecutor {
     }
 }
 
-/// 本機時間，例如「2026-12-10 08:05（週四）」。
+/// 本機時間，例如「2026-12-10 08:05（週四，早上）」。附上時段，模型才不會把凌晨說成晚上。
 fn now_text() -> String {
-    use chrono::Datelike;
+    use chrono::{Datelike, Timelike};
     let now = chrono::Local::now();
     const WEEK: [&str; 7] = ["一", "二", "三", "四", "五", "六", "日"];
     format!(
-        "{}（週{}）",
+        "{}（週{}，{}）",
         now.format("%Y-%m-%d %H:%M"),
-        WEEK[now.weekday().num_days_from_monday() as usize]
+        WEEK[now.weekday().num_days_from_monday() as usize],
+        day_period(now.hour())
     )
+}
+
+/// 口語時段。
+fn day_period(hour: u32) -> &'static str {
+    match hour {
+        0..=4 => "凌晨",
+        5..=10 => "早上",
+        11..=12 => "中午",
+        13..=17 => "下午",
+        _ => "晚上",
+    }
 }

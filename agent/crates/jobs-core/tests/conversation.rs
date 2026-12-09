@@ -563,3 +563,67 @@ async fn single_card_still_ends_early() {
     let ui = wait_phase(&mut f.rx, Phase::Responding).await;
     assert!(matches!(ui.conversation.card, Some(Card::QuickDone { .. })));
 }
+
+#[tokio::test]
+async fn claim_without_tool_is_retried_then_replaced() {
+    // 模型沒呼叫工具卻說「已關閉」→ 提醒一次；改用工具就正常出卡
+    let mut f = fixture(caps(false, false));
+    f.mock.push_text("設備已確認：臥室燈 現在 關閉。");
+    f.mock.push_tool_call("alarm_set", json!({}));
+    f.conv.user_text("設鬧鐘");
+    let ui = wait_phase(&mut f.rx, Phase::Responding).await;
+    assert!(matches!(ui.conversation.card, Some(Card::QuickDone { .. })));
+
+    // 再犯一次 → 換成誠實的道歉
+    let mut f = fixture(caps(false, false));
+    f.mock.push_text("好，已關閉。");
+    f.mock.push_text("已經關閉了。");
+    f.conv.user_text("關燈");
+    let ui = wait_phase(&mut f.rx, Phase::Responding).await;
+    let Some(Card::Speech { text }) = ui.conversation.card else {
+        panic!("預期文字回答");
+    };
+    assert!(text.contains("沒有做到"), "{text}");
+}
+
+#[tokio::test]
+async fn non_retryable_failure_shows_model_question() {
+    // 不能重試的失敗（例如要使用者說清楚）→ 顯示模型的反問，不顯示「任務失敗」
+    let mut f = fixture(caps(false, false));
+    f.mock.push_tool_call("no_such_tool", json!({}));
+    f.mock.push_text("要關哪個房間的燈呢？");
+    f.conv.user_text("關燈");
+    let ui = wait_phase(&mut f.rx, Phase::Responding).await;
+    assert_eq!(
+        ui.conversation.card,
+        Some(Card::Speech {
+            text: "要關哪個房間的燈呢？".into()
+        })
+    );
+}
+
+#[tokio::test]
+async fn go_home_ends_follow_up() {
+    // 追問中使用者自己點「應用程式」→ 結束追問、回到首頁，不再被「我在這裡」蓋住
+    let mut f = fixture(caps(true, true));
+    f.mock.push_text("你好！");
+    f.conv.user_text("嗨");
+    wait_phase(&mut f.rx, Phase::Responding).await;
+    let id = loop {
+        if let ServerMessage::PlayAudio { utterance_id, .. } = next_msg(&mut f.rx).await {
+            break utterance_id;
+        }
+    };
+    f.conv.playback_done(&id);
+    wait_phase(&mut f.rx, Phase::FollowUp).await;
+    f.conv.ui_action(UiAction::GoHome, None, None);
+    wait_phase(&mut f.rx, Phase::Idle).await;
+    let ui = loop {
+        if let ServerMessage::Ui { ui } = next_msg(&mut f.rx).await {
+            if ui.base == Base::Home {
+                break ui;
+            }
+        }
+    };
+    assert_eq!(ui.conversation.phase, Phase::Idle);
+}

@@ -74,14 +74,56 @@ pub struct ToolCallingLoop {
     /// 只在「這一步只有一個工具出卡片、而且沒有工具失敗」時才提早結束；
     /// 一句話做好幾件事或有部分失敗時，交回模型統整，避免只顯示其中一張卡而把失敗吞掉。
     pub stop_on_card: bool,
+    /// 「宣稱已完成」的字眼。這一輪沒有任何工具成功、模型卻說了這些字時，
+    /// 提醒模型一次改用工具；再犯就換成誠實的道歉，避免把沒做的事說成做好了。
+    pub claim_markers: Vec<String>,
 }
+
+/// 預設的宣稱字眼（繁中，含常見簡體）。
+pub const DEFAULT_CLAIM_MARKERS: &[&str] = &[
+    "已確認",
+    "已设定",
+    "已設定",
+    "已設好",
+    "設定完成",
+    "設好了",
+    "已開啟",
+    "已打開",
+    "已關閉",
+    "已關掉",
+    "已关闭",
+    "已取消",
+    "已送出",
+    "已調整",
+    "已調到",
+    "已開好",
+    "已關好",
+    "已開了",
+    "已關了",
+];
+
+const CLAIM_NUDGE: &str = "（系統提醒）你剛才沒有呼叫任何工具，卻說事情已經完成。這是錯的：沒有呼叫工具就什麼都沒有發生。請現在呼叫對應的工具去做；如果沒有合適的工具或資訊不夠，就照實說做不到或反問使用者。";
+
+const CLAIM_FALLBACK: &str = "抱歉，這件事我剛剛其實沒有做到，可以再說一次嗎？";
 
 impl Default for ToolCallingLoop {
     fn default() -> Self {
         Self {
             max_steps: 8,
             stop_on_card: true,
+            claim_markers: DEFAULT_CLAIM_MARKERS
+                .iter()
+                .map(|s| s.to_string())
+                .collect(),
         }
+    }
+}
+
+impl ToolCallingLoop {
+    fn claims_done(&self, text: &str) -> bool {
+        // 「已經關閉了」也算「已關閉」
+        let text = text.replace("已經", "已").replace("已经", "已");
+        self.claim_markers.iter().any(|m| text.contains(m.as_str()))
     }
 }
 
@@ -101,6 +143,7 @@ impl AgentLoop for ToolCallingLoop {
         } = input;
         let mut outcome = LoopOutcome::default();
         let mut any_success = false;
+        let mut nudged = false;
         for _ in 0..self.max_steps {
             if cancel.is_cancelled() {
                 return Err(LoopError::Cancelled);
@@ -119,9 +162,27 @@ impl AgentLoop for ToolCallingLoop {
             let calls = reply.tool_calls.clone().unwrap_or_default();
             if calls.is_empty() {
                 outcome.text = reply.content.filter(|t| !t.trim().is_empty());
-                // 有成功也有失敗時，模型的文字已經交代了全部結果，不再單獨顯示失敗卡
-                if any_success && outcome.text.is_some() {
-                    outcome.last_failure = None;
+                if let Some(text) = &outcome.text {
+                    if !any_success && self.claims_done(text) {
+                        if !nudged {
+                            nudged = true;
+                            tracing::warn!("模型未呼叫工具卻宣稱完成，要求重做：{text}");
+                            let nudge = ChatMessage::system(CLAIM_NUDGE);
+                            messages.push(nudge.clone());
+                            outcome.new_messages.push(nudge);
+                            outcome.text = None;
+                            continue;
+                        }
+                        outcome.text = Some(CLAIM_FALLBACK.into());
+                    }
+                }
+                if outcome.text.is_some() {
+                    // 有成功也有失敗時，模型的文字已經交代了全部結果；
+                    // 不能重試的失敗（多半是要使用者說清楚）也交給模型的話來反問，不顯示「任務失敗」
+                    let keep_error = outcome.last_failure.as_ref().is_some_and(|f| f.retryable);
+                    if any_success || !keep_error {
+                        outcome.last_failure = None;
+                    }
                 }
                 return Ok(outcome);
             }

@@ -70,6 +70,7 @@ pub fn build_runtime_with(
         .set_agent_loop(Arc::new(ToolCallingLoop {
             max_steps: cfg.conversation.max_steps.max(1),
             stop_on_card: true,
+            ..Default::default()
         }))
         .set_session_log(Arc::new(JsonlSessionLog::new(
             cfg.data_dir.join("sessions"),
