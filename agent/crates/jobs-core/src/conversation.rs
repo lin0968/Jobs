@@ -91,6 +91,8 @@ struct State {
     history: std::collections::VecDeque<Vec<ChatMessage>>,
     /// 上一輪結束的時間：隔太久（`history_ttl`）就清空記憶，重新開始。
     last_turn_at: Option<std::time::Instant>,
+    /// 這次收音是使用者點螢幕喚醒的（不是追問時自動開麥克風）：沒聽到內容要說一聲，不可以默默結束。
+    woke_by_tap: bool,
     /// 這段對話裡完成的操作（「08:05 客廳燈已關閉」），回答「剛剛做了什麼」用；和記憶一起清空。
     actions: std::collections::VecDeque<String>,
 }
@@ -136,6 +138,7 @@ impl Conversation {
                     history: Default::default(),
                     last_turn_at: None,
                     actions: Default::default(),
+                    woke_by_tap: false,
                 }),
             }),
         }
@@ -191,6 +194,7 @@ impl Conversation {
         self.inner.cancel_turn(&mut st);
         self.inner.stop_audio(&mut st);
         st.retry = None;
+        st.woke_by_tap = true;
         let e = self.inner.transition(&mut st, Phase::Listening, None, None);
         self.schedule(self.inner.rt.conversation.listen_timeout, e, Phase::Idle);
     }
@@ -354,6 +358,7 @@ impl Conversation {
     /// 使用者看著卡片就能接著說），時間到再收起來。
     fn go_follow_up(&self, st: &mut State) {
         st.utterance = None;
+        st.woke_by_tap = false;
         let keep =
             self.inner.rt.conversation.keep_card_in_follow_up && st.phase == Phase::Responding;
         let card = if keep { st.card.clone() } else { None };
@@ -448,11 +453,27 @@ impl Conversation {
                         t
                     }
                     Ok(_) => {
-                        // 沒聽到內容：安靜地回到 idle
-                        let mut st = self.lock();
-                        if Self::is_current(&st, turn_id) {
-                            st.turn = None;
-                            self.go_idle(&mut st);
+                        // 沒聽到內容：追問時的雜音安靜回到 idle；使用者點螢幕後卻沒聽到，要說一聲
+                        let tapped = {
+                            let mut st = self.lock();
+                            if !Self::is_current(&st, turn_id) {
+                                return;
+                            }
+                            let tapped = std::mem::take(&mut st.woke_by_tap);
+                            if !tapped {
+                                st.turn = None;
+                                self.go_idle(&mut st);
+                            }
+                            tapped
+                        };
+                        if tapped {
+                            self.respond(
+                                turn_id,
+                                Card::Speech {
+                                    text: "剛剛沒聽清楚，可以再說一次嗎？".into(),
+                                },
+                            )
+                            .await;
                         }
                         return;
                     }
@@ -497,10 +518,16 @@ impl Conversation {
         }
 
         // 3. Agent loop
+        let screen = match &self.lock().base {
+            Base::Standby => "待機時鐘".to_string(),
+            Base::Home => "主畫面".to_string(),
+            Base::App { app_id } => crate::builtin::app_label(app_id).to_string(),
+        };
         let mut messages = vec![ChatMessage::system(format!(
             "{}
 
-現在時間：{}（使用者說「十分鐘後」「明天」等相對時間時，以此換算）",
+現在時間：{}（使用者說「十分鐘後」「明天」等相對時間時，以此換算）
+目前畫面：{screen}",
             rt.system_prompt,
             now_text()
         ))];

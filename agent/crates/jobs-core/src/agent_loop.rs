@@ -54,6 +54,8 @@ pub struct LoopOutcome {
 const PAST_MARKERS: &[&str] = &[
     "剛剛",
     "剛才",
+    "了沒",
+    "好了嗎",
     "做了哪些",
     "改了哪些",
     "開關了哪些",
@@ -224,6 +226,27 @@ impl AgentLoop for ToolCallingLoop {
                             continue;
                         }
                         outcome.text = Some(CLAIM_FALLBACK.into());
+                    }
+                }
+                if let Some(text) = outcome.text.as_mut() {
+                    // 一句話多件事、有成功也有失敗時，模型常只講失敗的那件（「鬧鐘時間過了」），
+                    // 使用者就以為全部沒做；模型沒提到的成功結果補在前面
+                    let missing: Vec<&str> = outcome
+                        .actions
+                        .iter()
+                        .map(String::as_str)
+                        .filter(|a| {
+                            // 「客廳冷氣已開啟…」的主詞（「已」之前）沒出現在模型的話裡，才算沒提到
+                            let subject = a.split('已').next().unwrap_or(a);
+                            !subject.is_empty() && !text.contains(subject)
+                        })
+                        .collect();
+                    if !missing.is_empty() && outcome.last_failure.is_some() {
+                        let done: String = missing
+                            .iter()
+                            .map(|a| format!("{}。", a.trim_end_matches('。')))
+                            .collect();
+                        *text = format!("{done}{text}");
                     }
                 }
                 if outcome.text.is_some() {

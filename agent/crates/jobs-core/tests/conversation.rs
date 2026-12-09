@@ -707,3 +707,45 @@ async fn recalls_done_actions_without_fallback() {
     };
     assert!(text.contains("已設定"), "{text}");
 }
+
+#[tokio::test]
+async fn partial_success_is_reported_when_model_omits_it() {
+    // 鬧鐘成功、天氣失敗，模型只講天氣：成功的那件要補在前面，不然使用者以為都沒做
+    let mut f = fixture(caps(false, false));
+    f.mock.push(jobs_core::providers::MockReply::Message(
+        jobs_core::ChatMessage::assistant_tool_calls(
+            None,
+            vec![
+                jobs_core::ToolCall::new("c1", "alarm_set", json!({})),
+                jobs_core::ToolCall::new("c2", "weather_get", json!({})),
+            ],
+        ),
+    ));
+    f.mock.push_text("天氣暫時查不到。");
+    f.conv.user_text("設鬧鐘、查天氣");
+    let ui = wait_phase(&mut f.rx, Phase::Responding).await;
+    let Some(Card::Speech { text }) = ui.conversation.card else {
+        panic!("預期文字回答");
+    };
+    assert!(text.starts_with("鬧鐘已設定"), "{text}");
+    assert!(text.ends_with("天氣暫時查不到。"), "{text}");
+}
+
+#[tokio::test]
+async fn tap_then_unheard_says_so() {
+    // 點螢幕說話但辨識不到內容：要說「沒聽清楚」，不可以默默回到待機
+    let mut f = fixture(caps(true, false));
+    f.conv.wake();
+    wait_phase(&mut f.rx, Phase::Listening).await;
+    f.mock.set_transcript("");
+    f.conv.audio(AudioClip {
+        pcm: vec![0; 3200],
+        sample_rate: 16000,
+        channels: 1,
+    });
+    let ui = wait_phase(&mut f.rx, Phase::Responding).await;
+    let Some(Card::Speech { text }) = ui.conversation.card else {
+        panic!("預期文字回答");
+    };
+    assert!(text.contains("沒聽清楚"), "{text}");
+}

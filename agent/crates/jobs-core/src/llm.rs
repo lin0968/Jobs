@@ -263,6 +263,7 @@ const MAINLAND_TERMS: &[(&str, &str)] = &[
     ("軟件", "軟體"),
     ("網絡", "網路"),
     ("放松", "放鬆"),
+    ("智能", "智慧"),
     ("創可貼", "OK繃"),
     ("充電寶", "行動電源"),
     ("土豆", "馬鈴薯"),
@@ -320,7 +321,7 @@ pub fn clean_speech(text: &str) -> String {
             continue;
         }
         if let Some(last) = out.chars().last() {
-            if !"：:。！？!?，、；;".contains(last) {
+            if !"：:。！？!?，、；;—－".contains(last) {
                 out.push('；');
             }
         }

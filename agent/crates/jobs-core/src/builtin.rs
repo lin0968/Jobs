@@ -41,7 +41,7 @@ impl UiNavigateTool {
     }
 }
 
-fn app_label(id: &str) -> &str {
+pub(crate) fn app_label(id: &str) -> &str {
     match id {
         app_ids::CAMERA => "雲監視器",
         app_ids::DRIVE => "雲端硬碟",
@@ -72,7 +72,12 @@ impl Tool for UiNavigateTool {
             }
             other => return ToolOutput::failure(format!("未知的 target：{other}"), false),
         };
-        ToolOutput::success(format!("已切換到{label}")).with_effect(ToolEffect::Navigate(base))
+        let mut msg = format!("已切換到{label}");
+        if matches!(&base, Base::App { app_id } if app_id == "camera") {
+            // 模型看不到監視器是否連上，也不能分析畫面；不可以說「現在可以看到即時畫面了」
+            msg.push_str("。畫面要等監視器連上才會出現，你無法得知是否已連上，也看不到畫面內容；只說已切換，請使用者看螢幕");
+        }
+        ToolOutput::success(msg).with_effect(ToolEffect::Navigate(base))
     }
 }
 
