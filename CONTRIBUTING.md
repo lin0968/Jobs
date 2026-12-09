@@ -26,7 +26,7 @@
 
 ## 新增技能
 
-複製 `skills/_template/`，照 [skills/SPEC.md](skills/SPEC.md) 撰寫，執行 `python skills/scripts/validate.py` 與 `pytest skills`。有副作用的工具一律設定 `confirm: true`。
+複製 `skills/_template/`，照 [skills/SPEC.md](skills/SPEC.md) 撰寫，執行 `python skills/scripts/validate.py` 與 `pytest skills`。不可逆、對外或批次的工具設定 `confirm: true`；單一、可復原的明確操作不需要（見 SPEC §5）。
 
 ## 程式風格
 

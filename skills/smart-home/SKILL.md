@@ -21,7 +21,7 @@ tags: [home, device]
 
 ## 工具
 
-- `home_device_set(device, room?, power?, value?, mode?)`
+- `home_device_set(device, room?, power?, value?, mode?)`：`confirm: false`。這是使用者明確下達、可以再改回來的單一操作，依 SPEC §5 不需要確認。
   - 「把客廳冷氣開到 26 度」→ `{room: "客廳", device: "冷氣", value: 26}`（調數值會自動開機）
   - 「冷氣切成除濕」→ `{device: "冷氣", mode: "dry"}`；房間不明且有多台時，工具會回錯誤，請問使用者是哪個房間。
   - 「關掉臥室的燈」→ `{room: "臥室", device: "燈", power: false}`

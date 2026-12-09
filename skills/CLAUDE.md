@@ -12,7 +12,7 @@
   時，先告知使用者並與 agent 負責人協調，兩邊同時更新。`schema/*.json` 必須與 SPEC.md 一致。
 - 工具回傳的 `card` 格式以 [docs/protocol.md](../docs/protocol.md) §4 為準（真正來源是 Rust crate `jobs-protocol`）。
   卡片只能反映真實結果：設備沒回報 → `device.confirmed=false`；功能是佔位實作 → 在 `content` 與卡片如實說明。
-- 有副作用的工具一律 `confirm: true`。工具名全域唯一、snake_case，且不可與 agent 內建工具 `ui_navigate`、`skill_read` 同名。
+- 不可逆、對外或批次的工具設 `confirm: true`；單一、可復原的明確操作不需要確認（詳見 SPEC.md §5）。工具名全域唯一、snake_case，且不可與 agent 內建工具 `ui_navigate`、`skill_read` 同名。
 - 工具腳本：只用標準函式庫（除非必要）、跨平台、UTF-8、stdin 一行 JSON、stdout JSON Lines 最後一行 `result`、
   預期中的錯誤回 `ok:false` 而不是丟例外。每個工具至少一個可離線執行的測試。
 

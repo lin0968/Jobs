@@ -56,7 +56,7 @@ CI（`.github/workflows/ci.yml`）在 Windows、Linux、macOS 上跑同樣兩個
    - 本文寫給模型看：什麼時候用、用哪個工具、參數怎麼換算、回答風格、失敗時怎麼說。
 3. 工具定義：把 `tools/my_skill_example.json` 改名為 `tools/<工具名>.json`，檔名必須等於 `name`
    （snake_case、全域唯一，建議以技能名開頭）。
-   - 有副作用（關電器、刪檔、付款、送訊息）→ `"confirm": true`，並寫 `confirm_template`（`{參數名}` 會被代入）。
+   - 不可逆（刪檔、關機、付款）、對外（送訊息）或批次（一次關所有家電）→ `"confirm": true`，並寫 `confirm_template`（`{參數名}` 會被代入）；單一、可復原的明確操作（調一台冷氣）不需要確認。
    - 會跑很久、要顯示進度 → `"long_running": true`，執行中輸出 `progress` 事件。
 4. 實作 `scripts/*.py`（以 `_template/scripts/example.py` 為骨架）：
    - 從 stdin 讀**一行**參數 JSON；stdout 輸出 JSON Lines，**最後一行**是 `{"type": "result", ...}`。

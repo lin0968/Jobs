@@ -22,7 +22,7 @@ tags: [system]
 - 技能本身跨平台（不填 `platforms`），其中只有 Windows 能用的工具在工具定義填 `platforms: ["windows"]`；
   agent 在其他平台載入時會略過該工具。
 - 腳本內仍要再檢查一次平台（`sys.platform`），並以白名單限制能做的事，絕不把模型給的字串直接當指令執行。
-- `system_open_app` 只是開啟程式、沒有破壞性，因此 `confirm: false`；會刪檔、關機、送出資料的系統功能必須 `confirm: true`。
+- `system_open_app` 只是開啟程式、沒有破壞性，因此 `confirm: false`；會刪檔、關機、送出資料的系統功能必須 `confirm: true`（規則見 SPEC.md §5）。
 
 ## 回答風格
 
