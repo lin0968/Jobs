@@ -214,6 +214,9 @@ impl AgentLoop for ToolCallingLoop {
             any_call = true;
             let mut step_cards = 0usize;
             let mut step_failed = false;
+            // 每張卡的文字都來自工具讀回的實際狀態；多件事都成功時直接用它們回答，
+            // 不讓模型自己重寫數字（曾發生「調暗至 50%」但實際是 60%）
+            let mut step_speech: Vec<String> = Vec::new();
             for call in &calls {
                 if cancel.is_cancelled() {
                     return Err(LoopError::Cancelled);
@@ -228,9 +231,10 @@ impl AgentLoop for ToolCallingLoop {
                 if out.ok {
                     any_success = true;
                     outcome.last_failure = None;
-                    if out.card.is_some() {
+                    if let Some(card) = out.card {
                         step_cards += 1;
-                        outcome.card = out.card;
+                        step_speech.push(card.speech_text());
+                        outcome.card = Some(card);
                     }
                 } else {
                     step_failed = true;
@@ -242,6 +246,19 @@ impl AgentLoop for ToolCallingLoop {
                 }
             }
             if self.stop_on_card && outcome.card.is_some() && step_cards == 1 && !step_failed {
+                return Ok(outcome);
+            }
+            if step_cards > 1 && !step_failed && step_cards == calls.len() {
+                let text = step_speech
+                    .iter()
+                    .map(|s| s.trim().trim_end_matches(['。', '.']).to_string())
+                    .filter(|s| !s.is_empty())
+                    .collect::<Vec<_>>()
+                    .join("；");
+                outcome.card = Some(Card::Speech {
+                    text: format!("{text}。"),
+                });
+                outcome.last_failure = None;
                 return Ok(outcome);
             }
             if step_cards > 1 || step_failed {

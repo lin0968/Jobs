@@ -668,3 +668,26 @@ async fn dismissal_acknowledges_and_keeps_listening() {
     );
     wait_phase(&mut f.rx, Phase::FollowUp).await;
 }
+
+#[tokio::test]
+async fn multiple_cards_answer_from_tool_results() {
+    // 一句話做兩件事都成功：回答直接用工具回報的結果，不讓模型重寫數字
+    let mut f = fixture(caps(false, false));
+    f.mock.push(jobs_core::providers::MockReply::Message(
+        jobs_core::ChatMessage::assistant_tool_calls(
+            None,
+            vec![
+                jobs_core::ToolCall::new("c1", "alarm_set", json!({})),
+                jobs_core::ToolCall::new("c2", "alarm_set", json!({})),
+            ],
+        ),
+    ));
+    f.mock.push_text("鬧鐘設在 9 點。");
+    f.conv.user_text("設兩個鬧鐘");
+    let ui = wait_phase(&mut f.rx, Phase::Responding).await;
+    let Some(Card::Speech { text }) = ui.conversation.card else {
+        panic!("預期文字回答");
+    };
+    assert!(!text.contains("9 點"), "{text}");
+    assert!(text.contains("；"), "{text}");
+}
