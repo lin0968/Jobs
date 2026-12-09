@@ -76,3 +76,29 @@ def test_past_alarms_hidden_from_list(run_tool):
     run_tool(SKILL_DIR, "alarm_set", {"time": "22:30"}, env=NOW)
     later = {"JOBS_NOW": "2026-12-09T22:45:00"}
     assert run_tool(SKILL_DIR, "alarm_list", {}, env=later).card["body"] == "目前沒有設定任何鬧鐘。"
+
+
+def test_cancel_by_time_and_day(run_tool):
+    run_tool(SKILL_DIR, "alarm_set", {"time": "06:30", "day": "tomorrow"}, env=NOW)
+    run_tool(SKILL_DIR, "alarm_set", {"time": "06:30", "day": "2026-12-11"}, env=NOW)
+    run_tool(SKILL_DIR, "alarm_set", {"time": "07:00", "day": "tomorrow"}, env=NOW)
+    # 同一時間有兩個：要說是哪一天，訊息用口語、不提 id
+    ambiguous = run_tool(SKILL_DIR, "alarm_cancel", {"time": "06:30"}, env=NOW)
+    assert ambiguous.result["ok"] is False
+    assert "哪一天" in ambiguous.result["error"] and "id" not in ambiguous.result["error"]
+    done = run_tool(SKILL_DIR, "alarm_cancel", {"time": "6:30", "day": "tomorrow"}, env=NOW)
+    assert done.card["title"] == "鬧鐘已取消" and done.card["caption"] == "明天早上"
+    assert run_tool(SKILL_DIR, "alarm_cancel", {"time": "08:00"}, env=NOW).result["error"] == "沒有 08:00 的鬧鐘"
+
+
+def test_cancel_latest_and_only_one(run_tool):
+    run_tool(SKILL_DIR, "alarm_set", {"time": "07:00", "day": "tomorrow"}, env={"JOBS_NOW": "2026-12-09T21:00:00"})
+    run_tool(SKILL_DIR, "alarm_set", {"time": "06:30", "day": "tomorrow"}, env=NOW)
+    # 「剛剛那個」＝最近設定的
+    latest = run_tool(SKILL_DIR, "alarm_cancel", {"latest": True}, env=NOW)
+    assert latest.card["value"] == "06:30"
+    # 只剩一個時不用指定
+    only = run_tool(SKILL_DIR, "alarm_cancel", {}, env=NOW)
+    assert only.card["value"] == "07:00"
+    none_left = run_tool(SKILL_DIR, "alarm_cancel", {}, env=NOW)
+    assert none_left.result["error"] == "目前沒有設定任何鬧鐘"

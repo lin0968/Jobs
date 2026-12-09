@@ -1,14 +1,25 @@
 {
   "$schema": "../../schema/tool.schema.json",
   "name": "weather_forecast",
-  "description": "取得某城市今天或明天的天氣預報（溫度、天氣狀況、降雨機率、風速、濕度），並在畫面顯示天氣卡。",
+  "description": "取得某城市今天、明天或後天的天氣預報（溫度、天氣狀況、降雨機率、風速、濕度），並在畫面顯示天氣卡。使用者沒說城市時可省略 city，會用家裡的所在地。",
   "parameters": {
     "type": "object",
     "properties": {
-      "city": { "type": "string", "description": "城市或地名，例如 高雄、台北市、東京" },
-      "day": { "type": "string", "enum": ["today", "tomorrow"], "default": "today", "description": "today＝今天，tomorrow＝明天" }
-    },
-    "required": ["city"]
+      "city": {
+        "type": "string",
+        "description": "城市或地名，例如 高雄、台北市、東京；使用者沒說時省略"
+      },
+      "day": {
+        "type": "string",
+        "enum": [
+          "today",
+          "tomorrow",
+          "day_after_tomorrow"
+        ],
+        "default": "today",
+        "description": "today＝今天，tomorrow＝明天，day_after_tomorrow＝後天"
+      }
+    }
   },
   "exec": {
     "runtime": "python",

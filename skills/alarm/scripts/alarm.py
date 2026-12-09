@@ -200,14 +200,54 @@ def alarm_list(_params: dict) -> dict:
     }
 
 
-def alarm_cancel(params: dict) -> dict:
+def _spoken(alarm: dict) -> str:
+    at = datetime.fromisoformat(alarm["at"])
+    return f"{caption_for(at)} {at:%H:%M}"
+
+
+def find_cancel_target(alarms: list[dict], params: dict) -> dict:
+    """依 id、時間（可加日期）或「最近設定的那個」找出要取消的鬧鐘。錯誤訊息會直接給使用者看，所以不提 id。"""
+    current = now()
+    upcoming = sorted((a for a in alarms if datetime.fromisoformat(a["at"]) > current), key=lambda a: a["at"])
     alarm_id = params.get("id")
-    if not isinstance(alarm_id, str) or not alarm_id.strip():
-        raise ToolError("缺少參數 id（可先用 alarm_list 查詢）")
+    if isinstance(alarm_id, str) and alarm_id.strip():
+        target = next((a for a in alarms if a["id"] == alarm_id.strip()), None)
+        if target is None:
+            raise ToolError("找不到這個鬧鐘，它可能已經取消了")
+        return target
+    time_str = params.get("time")
+    if isinstance(time_str, str) and time_str.strip():
+        m = TIME_RE.match(time_str.strip())
+        if not m:
+            raise ToolError("請說出要取消的鬧鐘時間，例如早上六點半")
+        hhmm = f"{int(m.group(1)):02d}:{int(m.group(2)):02d}"
+        hits = [a for a in upcoming if datetime.fromisoformat(a["at"]).strftime("%H:%M") == hhmm]
+        day = params.get("day")
+        if isinstance(day, str) and day:
+            today = current.date()
+            want = {"today": today, "tomorrow": today + timedelta(days=1)}.get(day)
+            if want is None and DATE_RE.match(day):
+                want = date.fromisoformat(day)
+            hits = [a for a in hits if datetime.fromisoformat(a["at"]).date() == want]
+        if not hits:
+            raise ToolError(f"沒有 {hhmm} 的鬧鐘")
+        if len(hits) > 1:
+            raise ToolError("有好幾個 " + hhmm + " 的鬧鐘：" + "、".join(_spoken(a) for a in hits) + "，請說是哪一天的")
+        return hits[0]
+    if params.get("latest"):
+        if not upcoming:
+            raise ToolError("目前沒有設定任何鬧鐘")
+        return max(upcoming, key=lambda a: a.get("created_at") or "")
+    if len(upcoming) == 1:
+        return upcoming[0]
+    if not upcoming:
+        raise ToolError("目前沒有設定任何鬧鐘")
+    raise ToolError("要取消哪一個鬧鐘呢？目前有：" + "、".join(_spoken(a) for a in upcoming))
+
+
+def alarm_cancel(params: dict) -> dict:
     alarms = load_alarms()
-    target = next((a for a in alarms if a["id"] == alarm_id.strip()), None)
-    if target is None:
-        raise ToolError(f"找不到 id 為 {alarm_id} 的鬧鐘，請先用 alarm_list 查詢")
+    target = find_cancel_target(alarms, params)
     alarms.remove(target)
     save_alarms(alarms)
     at = datetime.fromisoformat(target["at"])

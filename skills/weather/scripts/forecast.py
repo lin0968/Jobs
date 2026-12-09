@@ -47,7 +47,11 @@ WMO_CODES: dict[int, tuple[str, str]] = {
     85: ("陣雪", "snow"), 86: ("大陣雪", "snow"),
     95: ("雷雨", "thunderstorm"), 96: ("雷雨夾冰雹", "thunderstorm"), 99: ("強雷雨夾冰雹", "thunderstorm"),
 }
-DAYS = {"today": (0, "今天", "今日天氣"), "tomorrow": (1, "明天", "明日天氣")}
+DAYS = {
+    "today": (0, "今天", "今日天氣"),
+    "tomorrow": (1, "明天", "明日天氣"),
+    "day_after_tomorrow": (2, "後天", "後天天氣"),
+}
 
 
 class ToolError(Exception):
@@ -135,7 +139,7 @@ def locate(city: str) -> tuple[str, float, float]:
 
 def fetch_forecast(lat: float, lon: float) -> dict:
     data = get_json("forecast", FORECAST_URL, {
-        "latitude": lat, "longitude": lon, "timezone": "auto", "forecast_days": 2, "wind_speed_unit": "kmh",
+        "latitude": lat, "longitude": lon, "timezone": "auto", "forecast_days": 3, "wind_speed_unit": "kmh",
         "current": "temperature_2m,relative_humidity_2m,wind_speed_10m,weather_code",
         "daily": "weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max,"
                  "wind_speed_10m_max,relative_humidity_2m_mean",
@@ -160,10 +164,13 @@ def make_summary(word: str, rain: int | None, hi: float, lo: float) -> str:
 def run(params: dict) -> dict:
     city = params.get("city")
     if not isinstance(city, str) or not city.strip():
-        raise ToolError("缺少參數 city（城市名稱）")
+        # 沒說城市：用家裡的所在地（JOBS_WEATHER_CITY，由安裝的人設定）
+        city = os.environ.get("JOBS_WEATHER_CITY", "").strip()
+        if not city:
+            raise ToolError("想查哪個城市的天氣呢？")
     day = params.get("day") or "today"
     if day not in DAYS:
-        raise ToolError("day 只能是 today 或 tomorrow")
+        raise ToolError("目前只能查今天、明天和後天的天氣")
     index, word, day_label = DAYS[day]
 
     name, lat, lon = locate(city)

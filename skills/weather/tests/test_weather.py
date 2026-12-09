@@ -65,3 +65,17 @@ def test_real_network_failure_is_retryable(run_tool):
     run = run_tool(SKILL_DIR, "weather_forecast", {"city": "高雄"}, env=env)
     assert run.result["ok"] is False
     assert run.result["retryable"] is True
+
+
+def test_day_after_tomorrow(run_tool):
+    run = run_tool(SKILL_DIR, "weather_forecast", {"city": "台北", "day": "day_after_tomorrow"}, env=MOCK)
+    assert run.result["ok"] is True
+    assert run.card["day_label"] == "後天天氣"
+
+
+def test_default_city_from_env(run_tool):
+    run = run_tool(SKILL_DIR, "weather_forecast", {"day": "today"}, env={**MOCK, "JOBS_WEATHER_CITY": "高雄"})
+    assert run.card["location"] == "高雄"
+    missing = run_tool(SKILL_DIR, "weather_forecast", {}, env={**MOCK, "JOBS_WEATHER_CITY": ""})
+    assert missing.result["ok"] is False
+    assert missing.result["error"] == "想查哪個城市的天氣呢？"

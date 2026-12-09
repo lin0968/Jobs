@@ -14,7 +14,7 @@ tags: [productivity, time]
 - 設定：「明天早上 7 點叫我起床」這類指定時刻的鬧鐘。
   （「X 分鐘後提醒我」這類倒數計時目前沒有專用工具；請換算成時刻再用 `alarm_set`，並告訴使用者設在幾點。）
 - 查詢：「我設了哪些鬧鐘」。
-- 取消：「取消明天的鬧鐘」→ 先 `alarm_list` 找出 id，再 `alarm_cancel`。若符合的鬧鐘不只一個，先問使用者要取消哪一個。
+- 取消：直接呼叫 `alarm_cancel`，不必先列出。「取消明天六點半那個」→ `time=06:30, day=tomorrow`；「取消剛剛那個」→ `latest=true`；只有一個鬧鐘時可以不給參數。符合的不只一個時，工具會回報，再問使用者要哪一個。
 
 ## 工具
 
@@ -25,7 +25,7 @@ tags: [productivity, time]
   - `label`：可選，例如「起床」「吃藥」。
   - 成功時畫面顯示 `quick_done` 卡（鬧鐘已設定／07:00／明天早上）。
 - `alarm_list()`：回傳未來的鬧鐘（含 `id`），畫面顯示 `info` 卡。
-- `alarm_cancel(id)`：取消指定鬧鐘，畫面顯示 `quick_done` 卡（鬧鐘已取消）。
+- `alarm_cancel(time?, day?, latest?, id?)`：取消指定鬧鐘，畫面顯示 `quick_done` 卡（鬧鐘已取消）。錯誤訊息會直接給使用者看，因此用口語、不提 id。
 
 ## 回答風格
 
