@@ -1,15 +1,25 @@
 {
   "$schema": "../../schema/tool.schema.json",
   "name": "report_create",
-  "description": "針對主題建立研究報告 Markdown 檔（目前為範本草稿，尚未由 AI 撰寫內容），執行中回報進度。",
+  "description": "只有使用者明確說要「寫報告／做研究報告／整理成文件」時才使用：建立研究報告 Markdown 檔（目前為範本草稿，尚未由 AI 撰寫內容），執行中回報進度。一般的介紹、推薦、問答（例如「台中有什麼好吃的」）請直接口頭回答，不要用這個工具。",
   "parameters": {
     "type": "object",
     "properties": {
-      "topic": { "type": "string", "maxLength": 100, "description": "報告主題，例如 電動車市場" }
+      "topic": {
+        "type": "string",
+        "maxLength": 100,
+        "description": "報告主題，例如 電動車市場"
+      }
     },
-    "required": ["topic"]
+    "required": [
+      "topic"
+    ]
   },
-  "exec": { "runtime": "python", "entry": "scripts/report.py", "timeout_ms": 120000 },
+  "exec": {
+    "runtime": "python",
+    "entry": "scripts/report.py",
+    "timeout_ms": 120000
+  },
   "confirm": false,
   "long_running": true
 }

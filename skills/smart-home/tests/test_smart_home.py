@@ -138,3 +138,15 @@ def test_adjust_off_device_asks_first(run_tool):
     assert quieter.result["ok"] is False and "要先打開嗎" in quieter.result["error"]
     status = run_tool(SKILL_DIR, "home_device_status", {"device": "電視"})
     assert "關閉" in status.result["content"]
+
+
+def test_wrong_room_does_not_switch_device(run_tool):
+    run = run_tool(SKILL_DIR, "home_device_set", {"device": "除濕機", "room": "臥室", "power": True})
+    assert run.result["ok"] is False
+    assert "臥室沒有除濕機" in run.result["error"] and "儲藏室除濕機" in run.result["error"]
+
+
+def test_adjust_amount(run_tool):
+    run_tool(SKILL_DIR, "home_device_set", {"device": "冷氣", "room": "客廳", "value": 26})
+    up2 = run_tool(SKILL_DIR, "home_device_set", {"device": "冷氣", "room": "客廳", "adjust": "up", "amount": 2})
+    assert up2.card["value"] == "28"

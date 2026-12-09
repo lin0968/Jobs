@@ -16,14 +16,14 @@ tags: [home, device]
 
 - 單一設備：開／關、調整數值、切換模式 → `home_device_set`
 - 同一種設備全部房間：「全部的燈關掉」→ `home_device_set(device=燈, room=全部, power=false)`；只有使用者明確說「全部／所有」才這樣用，聽不出房間時要反問
-- 相對調整：「調暗一點」「冷氣再冷一點」「小聲一點」→ `adjust=down`（調亮／調高／大聲 → `up`），不要問使用者要幾 %
+- 相對調整：「調暗一點」「冷氣再冷一點」「小聲一點」→ `adjust=down`（調亮／調高／大聲 → `up`），不要問使用者要幾 %；有說幅度時加 `amount`（「調高兩度」→ `adjust=up, amount=2`）
 - 查詢狀態：「冷氣開著嗎」「客廳有哪些電器開著」→ `home_device_status`
 - 全部關閉：「出門了，全部關掉」→ `home_all_off`（agent 會先顯示確認卡，使用者同意後才執行）
 - 想看監視器畫面（「幫我看看客廳」）不是這個技能，請見 `ui-navigation`。
 
 ## 工具
 
-- `home_device_set(device, room?, power?, value?, adjust?, mode?)`：`confirm: false`。這是使用者明確下達、可以再改回來的單一操作，依 SPEC §5 不需要確認。
+- `home_device_set(device, room?, power?, value?, adjust?, amount?, mode?)`：`confirm: false`。這是使用者明確下達、可以再改回來的單一操作，依 SPEC §5 不需要確認。
   - 「把客廳冷氣開到 26 度」→ `{room: "客廳", device: "冷氣", value: 26}`（調數值會自動開機）
   - 「冷氣切成除濕」→ `{device: "冷氣", mode: "dry"}`；房間不明且有多台時，工具會回錯誤，請問使用者是哪個房間。
   - 「關掉臥室的燈」→ `{room: "臥室", device: "燈", power: false}`

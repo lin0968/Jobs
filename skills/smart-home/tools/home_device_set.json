@@ -32,6 +32,11 @@
           "down"
         ],
         "description": "相對調整一級：「調亮／調高／大聲一點」→ up，「調暗／調低／小聲一點」→ down；不用問使用者要幾%"
+      },
+      "amount": {
+        "type": "number",
+        "exclusiveMinimum": 0,
+        "description": "搭配 adjust：調整幅度（設定值的單位）。「調高兩度」→ adjust=up, amount=2；「暗一點」不用填"
       }
     },
     "required": [

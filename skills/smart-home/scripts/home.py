@@ -97,8 +97,15 @@ def find_devices(devices: list[dict], room: str | None, query: str | None) -> li
 
 def pick_device(devices: list[dict], room: str | None, query: str) -> dict:
     found = find_devices(devices, room, query)
-    if not found and room:  # 例如 room 填錯但 device 已含房間（「客廳冷氣」）
-        found = find_devices(devices, None, query)
+    if not found and room:
+        # 只有 device 本身已含房間（「客廳冷氣」）時才忽略 room；
+        # 否則（「臥室的除濕機」但臥室沒有）不可以自己換成別的房間
+        found = [d for d in find_devices(devices, None, query) if norm(device_label(d)) == norm(query)]
+        if not found:
+            others = find_devices(devices, None, query)
+            if others:
+                where = "、".join(device_label(d) for d in others)
+                raise ToolError(f"{room}沒有{query}。家裡的{query}在：{where}，要控制這台嗎？")
     if len(found) == 1:
         return found[0]
     if not found:
@@ -208,7 +215,7 @@ def parse_changes(dev: dict, params: dict) -> dict:
     return changes
 
 
-def adjusted_value(dev: dict, current: dict, direction: str) -> float:
+def adjusted_value(dev: dict, current: dict, direction: str, amount: float | None = None) -> float:
     """「調暗一點」「冷氣調低一點」：不必問百分比，依設備的 nudge（預設：範圍大的調 20%，否則一格）調一級。"""
     spec = dev["value"]
     lo, hi = spec.get("min", 0), spec.get("max", 100)
@@ -216,6 +223,8 @@ def adjusted_value(dev: dict, current: dict, direction: str) -> float:
     base = current.get("value")
     if base is None:
         base = (dev.get("default_state") or {}).get("value", lo if direction == "up" else hi)
+    if amount is not None:
+        nudge = amount
     value = base + nudge if direction == "up" else base - nudge
     value = max(lo, min(hi, value))
     if value == base:
@@ -271,7 +280,10 @@ def set_one(registry: dict, store: StateStore, dev: dict, params: dict) -> tuple
         # 「小聲一點」不代表要開機：關著的設備先問，不要自己打開
         if not current.get("power") and params.get("power") is not True:
             raise ToolError(f"{device_label(dev)}現在是關著的，要先打開嗎？")
-        changes["value"] = adjusted_value(dev, current, params["adjust"])
+        amount = params.get("amount")
+        if amount is not None and (isinstance(amount, bool) or not isinstance(amount, (int, float)) or amount <= 0):
+            raise ToolError("amount 必須是正數")
+        changes["value"] = adjusted_value(dev, current, params["adjust"], amount)
     desired = {**current, **changes}
     result = driver.apply(dev, desired)
     store.save()
