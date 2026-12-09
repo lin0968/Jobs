@@ -71,6 +71,10 @@ keep_card_in_follow_up = true
 max_steps = 8
 # 上下文保留的歷史訊息數
 history_messages = 20
+# 最近幾輪保留工具呼叫與結果（讓模型記得事實是查來的；其餘只留問答）
+history_tool_turns = 3
+# 多久沒對話就清空記憶（秒）
+history_ttl_s = 600
 
 # 技能工具的 runtime → 直譯器
 # 預設：Windows 為 python，其他系統為 python3

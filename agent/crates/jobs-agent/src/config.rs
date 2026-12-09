@@ -126,6 +126,8 @@ pub struct ConversationSection {
     pub keep_card_in_follow_up: bool,
     pub max_steps: usize,
     pub history_messages: usize,
+    pub history_tool_turns: usize,
+    pub history_ttl_s: u64,
 }
 
 impl Default for ConversationSection {
@@ -139,6 +141,8 @@ impl Default for ConversationSection {
             keep_card_in_follow_up: true,
             max_steps: 8,
             history_messages: 20,
+            history_tool_turns: 3,
+            history_ttl_s: 600,
         }
     }
 }
@@ -262,6 +266,8 @@ impl Config {
             no_speaker_delay: Duration::from_millis(c.no_speaker_delay_ms),
             keep_card_in_follow_up: c.keep_card_in_follow_up,
             history_messages: c.history_messages,
+            history_tool_turns: c.history_tool_turns,
+            history_ttl: Duration::from_secs(c.history_ttl_s),
             tts_enabled: self.speech.enabled,
             locale: self.locale.clone(),
         }

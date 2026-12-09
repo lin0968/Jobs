@@ -101,7 +101,8 @@ const CLAIM_PHRASES: &[&str] = &[
 
 const CLAIM_NUDGE: &str = "（系統提醒）你剛才沒有呼叫任何工具，卻說事情已經完成。這是錯的：沒有呼叫工具就什麼都沒有發生。請現在呼叫對應的工具去做；如果沒有合適的工具或資訊不夠，就照實說做不到或反問使用者。";
 
-const CLAIM_FALLBACK: &str = "抱歉，這件事我剛剛其實沒有做到，可以再說一次嗎？";
+const CLAIM_FALLBACK: &str =
+    "抱歉，我剛剛沒有真的去做。請再說一次要我做什麼，例如「客廳冷氣調到二十六度」。";
 
 impl Default for ToolCallingLoop {
     fn default() -> Self {

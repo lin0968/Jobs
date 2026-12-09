@@ -25,6 +25,8 @@ pub const DEFAULT_SYSTEM_PROMPT: &str = "你是 Ssun JOBS，一台住在使用�
 現在時間以下方提供的為準（問幾點、星期幾直接回答，不需要呼叫工具），說時間時用口語（例如「晚上八點十分」），不要念出日期格式。\
 使用者的話不完整或聽起來像辨識錯誤（例如只說「鬧鐘」「那個」）時，先簡短反問想做什麼；取消或刪除東西前要確定是哪一個，不要猜。\
 一句話要做好幾件事時，每一件都要呼叫工具，回答時逐一交代每件事的結果，不可以漏講。\
+使用者改口（「不對」「我是說」「改成」）時，一律以最後說的為準。\
+只能提到工具查到的設備、房間與鬧鐘；回答設備狀態前一定要先查詢。\
 需要確認的操作直接呼叫工具，系統會自動顯示確認畫面；不要先用文字詢問使用者要不要確認。\
 回答中不要提到工具、技能或任何內部名稱。";
 
@@ -45,6 +47,10 @@ pub struct ConversationConfig {
     pub keep_card_in_follow_up: bool,
     /// 保留在上下文中的歷史訊息數（user/assistant）。
     pub history_messages: usize,
+    /// 最近幾輪保留工具呼叫與結果（其餘只留問答）。
+    pub history_tool_turns: usize,
+    /// 多久沒對話就清空記憶。
+    pub history_ttl: Duration,
     /// 是否產生 TTS。
     pub tts_enabled: bool,
     /// 傳給工具的 `JOBS_LOCALE`。
@@ -61,6 +67,8 @@ impl Default for ConversationConfig {
             no_speaker_delay: Duration::from_millis(3000),
             keep_card_in_follow_up: true,
             history_messages: 20,
+            history_tool_turns: 3,
+            history_ttl: Duration::from_secs(600),
             tts_enabled: true,
             locale: "zh-TW".into(),
         }

@@ -87,7 +87,10 @@ struct State {
     /// 目前回覆卡片開始顯示的時間（最短顯示時間用）。
     card_shown_at: Option<std::time::Instant>,
     mic_on: bool,
-    history: Vec<ChatMessage>,
+    /// 對話記憶：一輪一筆（user → [assistant 工具呼叫 → tool 結果]… → assistant 回答）。
+    history: std::collections::VecDeque<Vec<ChatMessage>>,
+    /// 上一輪結束的時間：隔太久（`history_ttl`）就清空記憶，重新開始。
+    last_turn_at: Option<std::time::Instant>,
 }
 
 struct Inner {
@@ -128,7 +131,8 @@ impl Conversation {
                     drop_next_audio: false,
                     card_shown_at: None,
                     mic_on: false,
-                    history: vec![],
+                    history: Default::default(),
+                    last_turn_at: None,
                 }),
             }),
         }
@@ -497,8 +501,18 @@ impl Conversation {
             rt.system_prompt,
             now_text()
         ))];
-        messages.extend(self.lock().history.iter().cloned());
+        {
+            let mut st = self.lock();
+            let ttl = rt.conversation.history_ttl;
+            if st.last_turn_at.is_some_and(|t| t.elapsed() > ttl) {
+                st.history.clear();
+            }
+            messages.extend(st.history.iter().flatten().cloned());
+        }
         messages.push(ChatMessage::user(text.clone()));
+        if let Some(note) = correction_note(&text) {
+            messages.push(ChatMessage::system(note));
+        }
         let executor = Arc::new(TurnExecutor {
             conv: self.clone(),
             turn_id,
@@ -541,7 +555,7 @@ impl Conversation {
                     self.refresh_status();
                 }
                 if let Some(card) = outcome.card {
-                    self.remember(&text, &card.speech_text());
+                    self.remember(&text, outcome.new_messages, &card.speech_text());
                     self.log("assistant", json!({"card": card})).await;
                     self.respond(turn_id, card).await;
                 } else if let Some(f) = outcome.last_failure {
@@ -557,7 +571,7 @@ impl Conversation {
                         .map(|t| crate::llm::clean_speech(&t))
                         .filter(|t| !t.is_empty())
                         .unwrap_or_else(|| "好的。".into());
-                    self.remember(&text, &reply);
+                    self.remember(&text, outcome.new_messages, &reply);
                     self.log("assistant", json!({"text": reply})).await;
                     self.respond(turn_id, Card::Speech { text: reply }).await;
                 }
@@ -565,15 +579,32 @@ impl Conversation {
         }
     }
 
-    fn remember(&self, user: &str, assistant: &str) {
-        let max = self.inner.rt.conversation.history_messages;
+    /// 記住這一輪。保留工具呼叫與結果：模型看得到「事實是查來的」，才不會越聊越只用文字編答案。
+    /// 只有最近 `history_tool_turns` 輪保留工具訊息（省上下文），更早的輪只留問與答。
+    fn remember(&self, user: &str, loop_messages: Vec<ChatMessage>, answer: &str) {
+        let conf = &self.inner.rt.conversation;
+        let mut turn = vec![ChatMessage::user(user)];
+        turn.extend(loop_messages.into_iter().filter(|m| {
+            // 系統提醒不留；模型最後的原始文字由整理過的 answer 取代
+            m.role == "tool"
+                || (m.role == "assistant" && m.tool_calls.as_ref().is_some_and(|c| !c.is_empty()))
+        }));
+        turn.push(ChatMessage::assistant(answer));
         let mut st = self.lock();
-        st.history.push(ChatMessage::user(user));
-        st.history.push(ChatMessage::assistant(assistant));
+        st.history.push_back(turn);
+        st.last_turn_at = Some(std::time::Instant::now());
+        let max_turns = (conf.history_messages / 2).max(1);
+        while st.history.len() > max_turns {
+            st.history.pop_front();
+        }
+        let keep_tools = conf.history_tool_turns;
         let len = st.history.len();
-        if len > max {
-            let drop = (len - max).div_ceil(2) * 2;
-            st.history.drain(..drop.min(len));
+        for (i, turn) in st.history.iter_mut().enumerate() {
+            if i + keep_tools < len {
+                turn.retain(|m| {
+                    m.role == "user" || (m.role == "assistant" && m.tool_calls.is_none())
+                });
+            }
         }
     }
 
@@ -953,6 +984,32 @@ fn now_text() -> String {
     )
 }
 
+/// 使用者這句話裡有改口（「二十二度，不對，二十六度」）：小模型常照第一個執行，
+/// 額外提醒它以改口之後的內容為準。
+fn correction_note(text: &str) -> Option<String> {
+    const MARKERS: &[&str] = &[
+        "不對",
+        "不是不是",
+        "我是說",
+        "改成",
+        "說錯",
+        "啊不是",
+        "喔不是",
+        "應該是",
+    ];
+    let (pos, marker) = MARKERS
+        .iter()
+        .filter_map(|m| text.rfind(m).map(|p| (p, *m)))
+        .max_by_key(|(p, _)| *p)?;
+    let after = text[pos + marker.len()..].trim_start_matches(['，', ',', '、', ' ', '：']);
+    if after.trim().is_empty() {
+        return None;
+    }
+    Some(format!(
+        "（系統提醒）使用者在這句話裡改口了，請以「{marker}」之後的「{after}」為準，前面被改掉的內容不要執行。"
+    ))
+}
+
 /// 口語時段。
 fn day_period(hour: u32) -> &'static str {
     match hour {
@@ -961,5 +1018,18 @@ fn day_period(hour: u32) -> &'static str {
         11..=12 => "中午",
         13..=17 => "下午",
         _ => "晚上",
+    }
+}
+
+#[cfg(test)]
+mod correction_tests {
+    use super::correction_note;
+
+    #[test]
+    fn detects_self_correction() {
+        let n = correction_note("客廳冷氣調到二十二度，不對，二十六度").unwrap();
+        assert!(n.contains("「二十六度」"), "{n}");
+        assert!(correction_note("把冷氣關掉").is_none());
+        assert!(correction_note("不對").is_none());
     }
 }

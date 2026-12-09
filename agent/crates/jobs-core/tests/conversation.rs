@@ -578,7 +578,7 @@ async fn claim_without_tool_is_retried_then_replaced() {
     let Some(Card::Speech { text }) = ui.conversation.card else {
         panic!("預期文字回答");
     };
-    assert!(text.contains("沒有做到"), "{text}");
+    assert!(text.contains("沒有真的去做"), "{text}");
 }
 
 #[tokio::test]
@@ -621,4 +621,28 @@ async fn go_home_ends_follow_up() {
         }
     };
     assert_eq!(ui.conversation.phase, Phase::Idle);
+}
+
+#[tokio::test]
+async fn history_keeps_tool_calls() {
+    // 下一輪的上下文要看得到上一輪的工具呼叫與結果（模型才學到「事實是查來的」）
+    let mut f = fixture(caps(false, false));
+    f.mock.push_tool_call("alarm_set", json!({}));
+    f.conv.user_text("設鬧鐘");
+    wait_phase(&mut f.rx, Phase::Responding).await;
+    f.mock.push_text("好的。");
+    f.conv.user_text("謝謝");
+    wait_phase(&mut f.rx, Phase::Responding).await;
+    let reqs = f.mock.requests();
+    let last = reqs.last().expect("有請求");
+    let roles: Vec<&str> = last.messages.iter().map(|m| m.role.as_str()).collect();
+    assert_eq!(
+        roles,
+        ["system", "user", "assistant", "tool", "assistant", "user"]
+    );
+    assert!(last.messages[2].tool_calls.is_some());
+    assert_eq!(
+        last.messages[4].content.as_deref(),
+        Some("鬧鐘已設定，明天早上 07:00")
+    );
 }
