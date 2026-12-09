@@ -84,7 +84,7 @@ pub struct ToolCallingLoop {
 pub const DEFAULT_CLAIM_MARKERS: &[&str] = &[
     "調", "调", "設", "设", "開", "开", "關", "关", "打開", "取消", "送出", "確認", "确认", "切換",
     "完成", "啟動", "啟用", "停止", "刪除", "新增", "記下", "幫你", "幫您", "為你", "為您", "替你",
-    "替您", "把",
+    "替您", "把", "從",
 ];
 
 /// 不靠「已」也代表完成的片語。
@@ -97,9 +97,21 @@ const CLAIM_PHRASES: &[&str] = &[
     "幫你設定",
     "幫您設定",
     "為您設定",
+    "調高至",
+    "調低至",
+    // 說「正在做／稍等」卻沒有呼叫工具：之後不會有下文
+    "稍等",
+    "正在檢查",
+    "正在查",
+    "正在幫",
+    "正在為",
 ];
 
-const CLAIM_NUDGE: &str = "（系統提醒）你剛才沒有呼叫任何工具，卻說事情已經完成。這是錯的：沒有呼叫工具就什麼都沒有發生。請現在呼叫對應的工具去做；如果沒有合適的工具或資訊不夠，就照實說做不到或反問使用者。";
+/// 完全沒有呼叫工具卻講出量測數字（溫度、百分比）：多半是編的。
+/// 工具失敗後說明範圍（「只能設定在 16–30°C」）是正常的，所以只在沒呼叫過工具時檢查。
+const FACT_MARKERS: &[&str] = &["°C", "%", "降雨機率"];
+
+const CLAIM_NUDGE: &str = "（系統提醒）你剛才沒有成功呼叫任何工具，卻說事情已經做了、正在做，或講出了沒查過的數字。這是錯的：沒有呼叫工具就什麼都沒有發生，也沒有任何資料。請現在呼叫對應的工具去做或去查；如果工具失敗、沒有合適的工具或資訊不夠，就照實說做不到或反問使用者。";
 
 const CLAIM_FALLBACK: &str =
     "抱歉，我剛剛沒有真的去做。請再說一次要我做什麼，例如「客廳冷氣調到二十六度」。";
@@ -118,9 +130,16 @@ impl Default for ToolCallingLoop {
 }
 
 impl ToolCallingLoop {
-    fn claims_done(&self, text: &str) -> bool {
-        // 「已經關閉了」也算「已關閉」
+    fn claims_done(&self, text: &str, check_facts: bool) -> bool {
+        // 「已經關閉了」也算「已關閉」；問句（以「？」結尾的部分）不算宣稱
         let text = text.replace("已經", "已").replace("已经", "已");
+        let text: String = text
+            .split_inclusive(['。', '！', '!', '；', '\n', '？', '?'])
+            .filter(|s| !s.trim_end().ends_with(['？', '?']))
+            .collect();
+        if check_facts && FACT_MARKERS.iter().any(|p| text.contains(p)) {
+            return true;
+        }
         if CLAIM_PHRASES.iter().any(|p| text.contains(p)) {
             return true;
         }
@@ -149,6 +168,7 @@ impl AgentLoop for ToolCallingLoop {
         } = input;
         let mut outcome = LoopOutcome::default();
         let mut any_success = false;
+        let mut any_call = false;
         let mut nudged = false;
         for _ in 0..self.max_steps {
             if cancel.is_cancelled() {
@@ -169,7 +189,7 @@ impl AgentLoop for ToolCallingLoop {
             if calls.is_empty() {
                 outcome.text = reply.content.filter(|t| !t.trim().is_empty());
                 if let Some(text) = &outcome.text {
-                    if !any_success && self.claims_done(text) {
+                    if !any_success && self.claims_done(text, !any_call) {
                         if !nudged {
                             nudged = true;
                             tracing::warn!("模型未呼叫工具卻宣稱完成，要求重做：{text}");
@@ -192,6 +212,7 @@ impl AgentLoop for ToolCallingLoop {
                 }
                 return Ok(outcome);
             }
+            any_call = true;
             let mut step_cards = 0usize;
             let mut step_failed = false;
             for call in &calls {
@@ -246,16 +267,23 @@ mod tests {
             "好，已經關閉了。",
             "設備已確認：臥室燈 現在 關閉。",
             "鬧鐘設好了",
+            "客廳冷氣已從 27°C 調高至 29°C，冷房模式。",
+            "正在檢查臥室的除濕機狀態…（稍等）",
+            "台北後天溫度 22°C，有 80% 降雨機率",
         ] {
-            assert!(l.claims_done(t), "{t}");
+            assert!(l.claims_done(t, true), "{t}");
         }
         for t in [
             "您要調到多少亮度呢？",
             "目前還無法幫忙叫計程車。",
             "我是 Ssun JOBS，有什麼可以幫忙的嗎？",
             "要哪個房間的燈呢？",
+            "要調到 26°C 嗎？",
+            "9歲小孩建議晚上8到9點睡比較好。",
         ] {
-            assert!(!l.claims_done(t), "{t}");
+            assert!(!l.claims_done(t, true), "{t}");
         }
+        // 工具失敗後說明範圍：不算編造
+        assert!(!l.claims_done("冷氣只能設定在 16–30°C 之間。", false));
     }
 }
