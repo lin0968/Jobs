@@ -492,7 +492,13 @@ impl Conversation {
         }
 
         // 3. Agent loop
-        let mut messages = vec![ChatMessage::system(rt.system_prompt.clone())];
+        let mut messages = vec![ChatMessage::system(format!(
+            "{}
+
+現在時間：{}（使用者說「十分鐘後」「明天」等相對時間時，以此換算）",
+            rt.system_prompt,
+            now_text()
+        ))];
         messages.extend(self.lock().history.iter().cloned());
         messages.push(ChatMessage::user(text.clone()));
         let executor = Arc::new(TurnExecutor {
@@ -930,4 +936,16 @@ impl ToolExecutor for TurnExecutor {
         .await;
         out
     }
+}
+
+/// 本機時間，例如「2026-12-10 08:05（週四）」。
+fn now_text() -> String {
+    use chrono::Datelike;
+    let now = chrono::Local::now();
+    const WEEK: [&str; 7] = ["一", "二", "三", "四", "五", "六", "日"];
+    format!(
+        "{}（週{}）",
+        now.format("%Y-%m-%d %H:%M"),
+        WEEK[now.weekday().num_days_from_monday() as usize]
+    )
 }

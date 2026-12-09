@@ -71,6 +71,8 @@ pub trait AgentLoop: Send + Sync {
 pub struct ToolCallingLoop {
     pub max_steps: usize,
     /// 工具回傳卡片後就結束（卡片本身就是回答，省一次 LLM 呼叫）。
+    /// 只在「這一步只有一個工具出卡片、而且沒有工具失敗」時才提早結束；
+    /// 一句話做好幾件事或有部分失敗時，交回模型統整，避免只顯示其中一張卡而把失敗吞掉。
     pub stop_on_card: bool,
 }
 
@@ -98,6 +100,7 @@ impl AgentLoop for ToolCallingLoop {
             cancel,
         } = input;
         let mut outcome = LoopOutcome::default();
+        let mut any_success = false;
         for _ in 0..self.max_steps {
             if cancel.is_cancelled() {
                 return Err(LoopError::Cancelled);
@@ -116,8 +119,14 @@ impl AgentLoop for ToolCallingLoop {
             let calls = reply.tool_calls.clone().unwrap_or_default();
             if calls.is_empty() {
                 outcome.text = reply.content.filter(|t| !t.trim().is_empty());
+                // 有成功也有失敗時，模型的文字已經交代了全部結果，不再單獨顯示失敗卡
+                if any_success && outcome.text.is_some() {
+                    outcome.last_failure = None;
+                }
                 return Ok(outcome);
             }
+            let mut step_cards = 0usize;
+            let mut step_failed = false;
             for call in &calls {
                 if cancel.is_cancelled() {
                     return Err(LoopError::Cancelled);
@@ -130,11 +139,14 @@ impl AgentLoop for ToolCallingLoop {
                 messages.push(msg.clone());
                 outcome.new_messages.push(msg);
                 if out.ok {
+                    any_success = true;
                     outcome.last_failure = None;
                     if out.card.is_some() {
+                        step_cards += 1;
                         outcome.card = out.card;
                     }
                 } else {
+                    step_failed = true;
                     outcome.last_failure = Some(ToolFailure {
                         tool: call.function.name.clone(),
                         error: out.error.unwrap_or_default(),
@@ -142,8 +154,12 @@ impl AgentLoop for ToolCallingLoop {
                     });
                 }
             }
-            if self.stop_on_card && outcome.card.is_some() {
+            if self.stop_on_card && outcome.card.is_some() && step_cards == 1 && !step_failed {
                 return Ok(outcome);
+            }
+            if step_cards > 1 || step_failed {
+                // 交給模型統整；最後若只回文字，就不要顯示前面某一張卡
+                outcome.card = None;
             }
         }
         Err(LoopError::MaxSteps(self.max_steps))

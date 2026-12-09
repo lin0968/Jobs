@@ -530,3 +530,36 @@ async fn audio_goes_through_stt() {
         }
     );
 }
+
+#[tokio::test]
+async fn partial_failure_goes_back_to_model() {
+    // 一句話兩件事：鬧鐘成功、天氣失敗 → 不可只顯示鬧鐘卡而把失敗吞掉，要交回模型說明
+    let mut f = fixture(caps(false, false));
+    f.mock.push(jobs_core::providers::MockReply::Message(
+        jobs_core::ChatMessage::assistant_tool_calls(
+            None,
+            vec![
+                jobs_core::ToolCall::new("c1", "alarm_set", json!({})),
+                jobs_core::ToolCall::new("c2", "weather_get", json!({})),
+            ],
+        ),
+    ));
+    f.mock.push_text("鬧鐘設好了，但天氣暫時查不到。");
+    f.conv.user_text("設鬧鐘然後查天氣");
+    let ui = wait_phase(&mut f.rx, Phase::Responding).await;
+    assert_eq!(
+        ui.conversation.card,
+        Some(Card::Speech {
+            text: "鬧鐘設好了，但天氣暫時查不到。".into()
+        })
+    );
+}
+
+#[tokio::test]
+async fn single_card_still_ends_early() {
+    let mut f = fixture(caps(false, false));
+    f.mock.push_tool_call("alarm_set", json!({}));
+    f.conv.user_text("設鬧鐘");
+    let ui = wait_phase(&mut f.rx, Phase::Responding).await;
+    assert!(matches!(ui.conversation.card, Some(Card::QuickDone { .. })));
+}
