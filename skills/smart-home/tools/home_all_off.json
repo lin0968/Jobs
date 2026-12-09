@@ -1,7 +1,7 @@
 {
   "$schema": "../../schema/tool.schema.json",
   "name": "home_all_off",
-  "description": "關閉家中所有家電（出門、睡前）。執行前會先請使用者確認。",
+  "description": "關閉家中所有種類的家電（出門、睡前，使用者明確說「所有電器／全部家電」才用）。只要關某一種設備的全部（例如「全部的燈」）時改用 home_device_set 並把 room 設為「全部」。執行前會先請使用者確認。",
   "parameters": { "type": "object", "properties": {} },
   "exec": { "runtime": "python", "entry": "scripts/home.py", "args": ["all_off"], "timeout_ms": 30000 },
   "confirm": true,

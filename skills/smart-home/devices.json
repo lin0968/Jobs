@@ -14,7 +14,7 @@
       "default_state": { "power": false, "value": 26, "mode": "cool" }
     },
     {
-      "id": "living_light", "room": "客廳", "name": "燈", "aliases": ["電燈", "大燈", "燈光", "主燈"],
+      "id": "living_light", "room": "客廳", "name": "燈", "aliases": ["電燈", "電火", "大燈", "燈光", "主燈"],
       "type": "light", "icon": "light", "driver": "mock",
       "value": { "label": "亮度", "unit": "%", "min": 1, "max": 100, "step": 1 },
       "default_state": { "power": false, "value": 80 }
@@ -34,7 +34,7 @@
       "default_state": { "power": false, "value": 27, "mode": "cool" }
     },
     {
-      "id": "bedroom_light", "room": "臥室", "name": "燈", "aliases": ["電燈", "燈光", "床頭燈"],
+      "id": "bedroom_light", "room": "臥室", "name": "燈", "aliases": ["電燈", "電火", "燈光", "床頭燈"],
       "type": "light", "icon": "light", "driver": "mock",
       "value": { "label": "亮度", "unit": "%", "min": 1, "max": 100, "step": 1 },
       "default_state": { "power": false, "value": 60 }

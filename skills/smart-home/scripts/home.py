@@ -113,7 +113,7 @@ def pick_device(devices: list[dict], room: str | None, query: str) -> dict:
         where = f"{room}的" if room else ""
         raise ToolError(f"找不到{where}「{query}」。目前可控制的設備：{names}")
     rooms = "還是".join(d["room"] for d in found)
-    raise ToolError(f"要哪個房間的{query}呢？{rooms}？也可以說「全部」")
+    raise ToolError(f"要哪個房間的{query}呢？{rooms}？也可以說「全部的{query}」")
 
 
 # ---------- 狀態轉文字 / 卡片 ----------

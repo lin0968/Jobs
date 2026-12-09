@@ -166,3 +166,10 @@ def test_adjust_beyond_range_says_so(run_tool):
     run = run_tool(SKILL_DIR, "home_device_set", {"room": "客廳", "device": "冷氣", "adjust": "up", "amount": 50})
     assert run.card["value"] == "30"
     assert "最高只能到 30°C" in run.card["summary"]
+
+
+def test_taiwanese_light_alias(run_tool):
+    # 台語「電火」＝燈
+    run = run_tool(SKILL_DIR, "home_device_set", {"room": "客廳", "device": "電火", "power": False})
+    assert run.result["ok"] is True
+    assert run.card["device"] == "燈"
