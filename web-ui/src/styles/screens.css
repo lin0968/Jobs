@@ -1323,3 +1323,20 @@
   -webkit-line-clamp: 3;
   line-clamp: 3;
 }
+/* 卡片還在、已經在等追問：右上角提示麥克風在聽 */
+.followup-chip {
+  position: absolute;
+  top: calc(0.5 * var(--u));
+  right: var(--pad-x);
+  z-index: 3;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4em;
+  padding: calc(0.8 * var(--u)) calc(2.5 * var(--u));
+  border-radius: var(--radius-pill);
+  background: rgb(255 255 255 / 0.85);
+  box-shadow: 0 2px 10px rgb(40 80 140 / 0.15);
+  font-size: calc(3.6 * var(--u));
+  font-weight: 800;
+  color: var(--accent);
+}

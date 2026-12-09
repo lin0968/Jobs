@@ -35,6 +35,12 @@ export function ConversationLayer({ layer, act, speaking }: Props) {
   return layer.presentation === "expanded" ? (
     <section className={`convo convo--expanded screen--${layer.screen.id}`} key={layer.key} aria-live="polite">
       <Expanded screen={layer.screen} act={act} wake={wake} speaking={speaking} />
+      {layer.awaitingFollowUp && (
+        <div className="followup-chip" role="status">
+          <Wave />
+          可以繼續說
+        </div>
+      )}
     </section>
   ) : (
     <section className={`convo convo--compact screen--${layer.screen.id}`} key={layer.key} aria-live="polite">
@@ -68,7 +74,7 @@ function Expanded({ screen, act, wake, speaking }: { screen: Screen; act: Act; w
         <Layout
           variant="orb"
           headline="思考中…"
-          hero={<Orb variant="thinking" size="lg" />}
+          hero={<Orb variant="thinking" size="lg" onTap={wake} label="打斷並重新說話" />}
           footer={
             <>
               {screen.transcript ? <CaptionPill>{screen.transcript}</CaptionPill> : null}

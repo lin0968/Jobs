@@ -62,6 +62,17 @@ describe("toAppView", () => {
     expect(v.weather).toBeNull();
   });
 
+  it("follow_up 仍帶著卡片時標示正在等追問；一般 follow_up 不標示", () => {
+    const withCard = toAppView(snap(home, "follow_up", { card: CARDS.acConfirmed }), "online", false);
+    expect(withCard.layer?.screen.id).toBe("device");
+    expect(withCard.layer?.awaitingFollowUp).toBe(true);
+    const plain = toAppView(snap(home, "follow_up"), "online", false);
+    expect(plain.layer?.screen.id).toBe("follow_up");
+    expect(plain.layer?.awaitingFollowUp).toBe(false);
+    const responding = toAppView(snap(home, "responding", { card: CARDS.acConfirmed }), "online", false);
+    expect(responding.layer?.awaitingFollowUp).toBe(false);
+  });
+
   it("presentation 由 agent 決定（compact / expanded / hidden）", () => {
     const c = toAppView(snap(camera, "responding", { card: CARDS.acConfirmed }), "online", false);
     expect(c.layer?.presentation).toBe("compact");

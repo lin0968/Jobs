@@ -41,6 +41,8 @@ export type ScreenId = Screen["id"];
 export interface LayerView {
   presentation: "expanded" | "compact";
   screen: Screen;
+  /** 卡片還在畫面上、但已經在等追問（phase = follow_up）：要讓人看得出麥克風在聽 */
+  awaitingFollowUp: boolean;
   /** 「畫面種類」的鍵；只有它改變時才重播進場動畫（字幕更新不重播） */
   key: string;
 }
@@ -144,7 +146,8 @@ export function toAppView(snapshot: UiSnapshot | null, link: LinkState, offline:
     const { presentation } = snapshot.conversation;
     const screen = screenFor(snapshot);
     if (screen && presentation !== "hidden") {
-      layer = { presentation, screen, key: `${presentation}:${screenKey(screen)}` };
+      const awaitingFollowUp = snapshot.conversation.phase === "follow_up" && screen.id !== "follow_up";
+      layer = { presentation, screen, awaitingFollowUp, key: `${presentation}:${screenKey(screen)}` };
     }
   }
 
