@@ -1,6 +1,6 @@
 // 對話層：依 Screen（由快照推得）組裝畫面。
 // presentation = expanded → 全螢幕蓋住底層（UI-03～UI-12）；compact → 底部浮動條（UI-13）。
-import type { ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import type { LayerView, Screen } from "../view/model";
 import { deviceStatusText, deviceValueText, percentText } from "../view/model";
 import {
@@ -49,6 +49,30 @@ export function ConversationLayer({ layer, act, speaking }: Props) {
   );
 }
 
+/** 文字回答：太長被截斷時，點一下展開全文（可捲動），再點收合 */
+function AnswerCaption({ text }: { text: string }) {
+  const [open, setOpen] = useState(false);
+  const cls = `${text.length > 30 ? "caption--long" : ""}${open ? " caption--open" : ""}`;
+  return (
+    <div
+      className="caption-toggle"
+      role="button"
+      tabIndex={0}
+      aria-expanded={open}
+      aria-label={open ? "收合回答" : "展開完整回答"}
+      onClick={(e) => {
+        e.stopPropagation();
+        setOpen((o) => !o);
+      }}
+      onKeyDown={(e) => (e.key === "Enter" || e.key === " ") && setOpen((o) => !o)}
+    >
+      <CaptionPill tone="answer" className={cls}>
+        {text}
+      </CaptionPill>
+    </div>
+  );
+}
+
 // ---------------------------------------------------------------------------
 // 全螢幕
 // ---------------------------------------------------------------------------
@@ -88,11 +112,7 @@ function Expanded({ screen, act, wake, speaking }: { screen: Screen; act: Act; w
         <Layout
           variant="orb"
           hero={<Orb variant="speaking" size="xl" onTap={wake} label="打斷並重新說話" />}
-          footer={
-            <CaptionPill tone="answer" className={screen.card.text.length > 30 ? "caption--long" : ""}>
-              {screen.card.text}
-            </CaptionPill>
-          }
+          footer={<AnswerCaption text={screen.card.text} />}
         />
       );
     case "weather":

@@ -1400,3 +1400,46 @@
   font-size: 0.85em;
   row-gap: calc(1 * var(--u));
 }
+/* 點回答展開全文：不截斷、太長可以捲動 */
+.caption-toggle {
+  cursor: pointer;
+  max-width: 100%;
+}
+.caption--open .caption__text {
+  display: block;
+  -webkit-line-clamp: unset;
+  line-clamp: none;
+  max-height: 45cqh;
+  overflow-y: auto;
+}
+/* 打字模式：回答全文顯示（打字的人可能關了聲音）；內容與「可以繼續說」讓出輸入列的高度 */
+.stage:has(.kb-sheet) .caption--answer .caption__text {
+  -webkit-line-clamp: unset;
+  line-clamp: none;
+  max-height: 40cqh;
+  overflow-y: auto;
+}
+.stage:has(.kb-sheet) .convo--expanded {
+  padding-bottom: calc(64px + 3 * var(--u));
+}
+.stage:has(.kb-sheet) .followup-chip {
+  bottom: calc(64px + 3 * var(--u));
+}
+/* 輸入列：手指好按（44px 以上），✕ 和「送出」分開一點 */
+.kb-sheet input {
+  min-height: 48px;
+}
+.kb-sheet button {
+  min-height: 48px;
+  min-width: 64px;
+}
+.kb-sheet .kb-sheet__close {
+  min-width: 48px;
+  margin-left: calc(1 * var(--u));
+  font-size: 1.3em;
+}
+/* 多行回答不用藥丸外框（四、五行時會變橢圓、首行貼邊），改成圓角方框 */
+.caption.caption--long {
+  border-radius: calc(5 * var(--u));
+  text-align: start;
+}
