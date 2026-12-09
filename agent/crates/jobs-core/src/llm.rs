@@ -127,6 +127,16 @@ pub trait LlmProvider: Send + Sync {
 /// 多行合併成一段（條列項目之間用「；」）。
 /// 小模型常混進簡體字；顯示與朗讀前換成台灣繁體（只收常見字，避免誤轉）。
 const SIMPLIFIED: &[(char, char)] = &[
+    ('镜', '鏡'),
+    ('头', '頭'),
+    ('隐', '隱'),
+    ('护', '護'),
+    ('传', '傳'),
+    ('储', '儲'),
+    ('录', '錄'),
+    ('摄', '攝'),
+    ('听', '聽'),
+    ('声', '聲'),
     ('阳', '陽'),
     ('饼', '餅'),
     ('鸡', '雞'),
@@ -241,15 +251,33 @@ const SIMPLIFIED: &[(char, char)] = &[
     ('简', '簡'),
 ];
 
+/// 台灣不常用的大陸用語。
+const MAINLAND_TERMS: &[(&str, &str)] = &[
+    ("響應", "回應"),
+    ("視頻", "影片"),
+    ("信息", "訊息"),
+    ("質量", "品質"),
+    ("默認", "預設"),
+    ("設置", "設定"),
+    ("軟件", "軟體"),
+    ("網絡", "網路"),
+    ("放松", "放鬆"),
+];
+
 fn to_traditional(text: &str) -> String {
-    text.chars()
+    let mut text: String = text
+        .chars()
         .map(|c| {
             SIMPLIFIED
                 .iter()
                 .find(|(s, _)| *s == c)
                 .map_or(c, |(_, t)| *t)
         })
-        .collect()
+        .collect();
+    for (from, to) in MAINLAND_TERMS {
+        text = text.replace(from, to);
+    }
+    text
 }
 
 pub fn clean_speech(text: &str) -> String {

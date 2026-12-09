@@ -25,6 +25,39 @@ use crate::state::AppState;
 use crate::supervisor::Supervisor;
 use crate::ws::ws_handler;
 
+/// 使用者問「會不會一直聽」「聲音傳到哪」時，模型要能照實回答：依實際設定說明，不給無法查證的保證。
+fn privacy_note(cfg: &Config) -> String {
+    fn place(url: &str) -> String {
+        let host = url
+            .split("://")
+            .nth(1)
+            .unwrap_or(url)
+            .split(['/', ':'])
+            .next()
+            .unwrap_or("");
+        if matches!(host, "127.0.0.1" | "localhost" | "::1" | "[::1]") {
+            "這台電腦上的模型服務（它可能在本機執行，也可能依安裝設定再轉送到雲端，這點你無法確認）"
+                .into()
+        } else {
+            format!("網路上的服務（{host}）")
+        }
+    }
+    let speech_url = if cfg.speech.base_url.is_empty() {
+        &cfg.llm.base_url
+    } else {
+        &cfg.speech.base_url
+    };
+    format!(
+        "（內部說明，不要照念；被問到隱私時用自己的話簡短回答，只說事實、不給無法查證的保證）\
+         事實：麥克風只在使用者點螢幕或回答後等追問時打開（畫面上方有紅色麥克風）；\
+         說的話會送到{}轉成文字；文字問題送到{}回答；\
+         對話的文字會記錄在這台電腦的紀錄檔裡；\
+         鏡頭只有在使用者要求監視畫面時才開啟。不知道的事就說不知道。",
+        place(speech_url),
+        place(&cfg.llm.base_url)
+    )
+}
+
 /// 由設定建立 Runtime（OpenAI 相容 LLM 與語音）。
 pub fn build_runtime(cfg: &Config) -> anyhow::Result<Arc<Runtime>> {
     let timeout = Duration::from_secs(cfg.llm.timeout_s.max(1));
@@ -75,9 +108,12 @@ pub fn build_runtime_with(
         .set_session_log(Arc::new(JsonlSessionLog::new(
             cfg.data_dir.join("sessions"),
         )));
-    if !cfg.llm.system_prompt.trim().is_empty() {
-        b.set_system_prompt(cfg.llm.system_prompt.clone());
-    }
+    let base_prompt = if cfg.llm.system_prompt.trim().is_empty() {
+        jobs_core::runtime::DEFAULT_SYSTEM_PROMPT.to_string()
+    } else {
+        cfg.llm.system_prompt.clone()
+    };
+    b.set_system_prompt(format!("{base_prompt}\n\n{}", privacy_note(cfg)));
     b.plugin(&BuiltinsPlugin)?;
     b.plugin(&SkillsPlugin {
         loader: SkillLoader::new(&cfg.skills_dir, cfg.data_dir.join("skills"))

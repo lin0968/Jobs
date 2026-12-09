@@ -578,7 +578,7 @@ async fn claim_without_tool_is_retried_then_replaced() {
     let Some(Card::Speech { text }) = ui.conversation.card else {
         panic!("預期文字回答");
     };
-    assert!(text.contains("沒有真的去做"), "{text}");
+    assert!(text.contains("沒有真的查到或做到"), "{text}");
 }
 
 #[tokio::test]
@@ -645,4 +645,26 @@ async fn history_keeps_tool_calls() {
         last.messages[4].content.as_deref(),
         Some("鬧鐘已設定，明天早上 07:00")
     );
+}
+
+#[tokio::test]
+async fn dismissal_acknowledges_and_keeps_listening() {
+    // 「不用」：回一句短話，接著等追問（使用者可以把後半句要求講完）
+    let mut f = fixture(caps(true, false));
+    f.conv.wake();
+    wait_phase(&mut f.rx, Phase::Listening).await;
+    f.mock.set_transcript("不用");
+    f.conv.audio(AudioClip {
+        pcm: vec![0; 3200],
+        sample_rate: 16000,
+        channels: 1,
+    });
+    let ui = wait_phase(&mut f.rx, Phase::Responding).await;
+    assert_eq!(
+        ui.conversation.card,
+        Some(Card::Speech {
+            text: "好的，有需要再叫我。".into()
+        })
+    );
+    wait_phase(&mut f.rx, Phase::FollowUp).await;
 }

@@ -619,11 +619,16 @@ impl Conversation {
                 }
             }
             RouteAction::Cancel => {
-                let mut st = self.lock();
-                if Self::is_current(&st, turn_id) {
-                    st.turn = None;
-                    self.go_idle(&mut st);
-                }
+                // 說「不用／算了」：回一句短話讓人知道聽到了，並照常等追問。
+                // 「不用。把客廳燈打開」常被切成兩段，後半句在思考時麥克風已關、沒錄到；
+                // 繼續收音，使用者看到「好的」就能接著把要求講完。
+                self.respond(
+                    turn_id,
+                    Card::Speech {
+                        text: "好的，有需要再叫我。".into(),
+                    },
+                )
+                .await;
             }
             RouteAction::Respond(card) => self.respond(turn_id, card).await,
         }
