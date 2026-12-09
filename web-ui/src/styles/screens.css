@@ -1443,3 +1443,28 @@
   border-radius: calc(5 * var(--u));
   text-align: start;
 }
+/* 「點一下看全文」提示與小卡片展開 */
+.caption-toggle__hint {
+  margin-top: calc(1 * var(--u));
+  text-align: center;
+  font-size: calc(3.4 * var(--u));
+  font-weight: 800;
+  color: var(--accent);
+}
+.compact__main--open {
+  display: block;
+  -webkit-line-clamp: unset;
+  line-clamp: none;
+  max-height: 40cqh;
+  overflow-y: auto;
+}
+.caption--open .caption__text,
+.compact__main--open {
+  scrollbar-width: thin;
+  scrollbar-color: var(--accent) transparent;
+}
+.compact__main--open {
+  font-size: calc(5 * var(--u));
+  line-height: 1.45;
+  font-weight: 800;
+}

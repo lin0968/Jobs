@@ -119,7 +119,7 @@ function CameraPage({ stream, onTalk }: { stream: MediaStream | null; onTalk: ()
             <i className="monitor__table" />
             <span className="monitor__placeholder">
               <Icon name="camera" />
-              等待監視器畫面
+              等待監視器畫面（背景是示意圖）
             </span>
           </div>
         )}

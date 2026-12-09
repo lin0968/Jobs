@@ -69,6 +69,7 @@ function AnswerCaption({ text }: { text: string }) {
       <CaptionPill tone="answer" className={cls}>
         {text}
       </CaptionPill>
+      {text.length > 60 && <div className="caption-toggle__hint">{open ? "點一下收合" : "點一下看全文"}</div>}
     </div>
   );
 }
@@ -269,6 +270,8 @@ function Layout({
 // ---------------------------------------------------------------------------
 
 function Compact({ screen, act, wake }: { screen: Screen; act: Act; wake: () => void }) {
+  const [open, setOpen] = useState(false);
+  let expandable = false;
   let orb: OrbVariant = "speaking";
   let main: ReactNode = null;
   let sub: ReactNode = null;
@@ -295,6 +298,9 @@ function Compact({ screen, act, wake }: { screen: Screen; act: Act; wake: () => 
       break;
     case "speech":
       main = screen.card.text;
+      // 長回答：點一下看全文（小卡片只放得下兩行）
+      expandable = screen.card.text.length > 40;
+      if (expandable) sub = open ? "點一下收合" : "點一下看全文";
       break;
     case "weather":
       main = `${screen.card.location}・${screen.card.day_label}`;
@@ -394,7 +400,22 @@ function Compact({ screen, act, wake }: { screen: Screen; act: Act; wake: () => 
       <Orb variant={orb} size="sm" rings={false} onTap={wake} label="喚醒" />
       <span className="divider divider--v" />
       <div className="compact__text">
-        <div className="compact__main">{main}</div>
+        <div
+          className={`compact__main${open ? " compact__main--open" : ""}`}
+          {...(expandable
+            ? {
+                role: "button",
+                tabIndex: 0,
+                "aria-expanded": open,
+                onClick: (e: React.MouseEvent) => {
+                  e.stopPropagation();
+                  setOpen((o) => !o);
+                },
+              }
+            : {})}
+        >
+          {main}
+        </div>
         {sub && <div className="compact__sub">{sub}</div>}
       </div>
       {right && (
