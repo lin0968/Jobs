@@ -16,6 +16,8 @@ interface Props {
   micOn: boolean;
   /** 在功能頁時顯示返回 */
   onBack?: () => void;
+  /** 返回鍵的說明（主畫面＝回到時鐘、應用程式頁＝返回主畫面） */
+  backLabel?: string;
   onKeyboard: () => void;
   onGoHome: () => void;
   onGoStandby: () => void;
@@ -52,7 +54,7 @@ export function StatusBar(p: Props) {
     <header className="statusbar">
       <div className="statusbar__left">
         {p.onBack && (
-          <button type="button" className="statusbar__back" onClick={p.onBack} aria-label="返回主畫面">
+          <button type="button" className="statusbar__back" onClick={p.onBack} aria-label={p.backLabel ?? "返回主畫面"}>
             <Icon name="back" />
           </button>
         )}

@@ -53,7 +53,10 @@ export function BodyApp({ api, fixedTime, demoBattery, overlay }: Props) {
         battery={battery}
         mediaProblem={api.media.problem}
         micOn={api.media.mic === "on"}
-        onBack={view.base.kind === "app" ? () => act("go_home") : undefined}
+        onBack={
+          view.base.kind === "app" ? () => act("go_home") : view.base.kind === "home" ? () => act("go_standby") : undefined
+        }
+        backLabel={view.base.kind === "home" ? "回到時鐘" : "返回主畫面"}
         onKeyboard={() => setKbOpen((o) => !o)}
         onGoHome={() => act("go_home")}
         onGoStandby={() => act("go_standby")}
