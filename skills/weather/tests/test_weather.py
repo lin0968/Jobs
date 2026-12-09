@@ -38,7 +38,7 @@ def test_today_uses_current_conditions(run_tool):
 def test_geocoded_city(run_tool):
     run = run_tool(SKILL_DIR, "weather_forecast", {"city": "東京", "day": "tomorrow"}, env=MOCK)
     assert run.result["ok"] is True
-    assert run.card["location"] == "東京"
+    assert run.card["location"] == "東京（日本）"
 
 
 def test_unknown_city(run_tool):

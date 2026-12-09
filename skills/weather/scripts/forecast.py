@@ -125,7 +125,12 @@ def locate(city: str) -> tuple[str, float, float]:
     if not hits:
         raise ToolError(f"找不到「{city}」這個地方，請換個說法或加上縣市")
     hit = hits[0]
-    return hit.get("name") or name, float(hit["latitude"]), float(hit["longitude"])
+    label = hit.get("name") or name
+    # 國外地點加上國家，讓使用者知道查到的是哪裡（例如「亞特蘭提斯」會對到南非的 Atlantis）
+    country = hit.get("country") or hit.get("country_code")
+    if hit.get("country_code") not in (None, "TW") and country:
+        label = f"{label}（{country}）"
+    return label, float(hit["latitude"]), float(hit["longitude"])
 
 
 def fetch_forecast(lat: float, lon: float) -> dict:

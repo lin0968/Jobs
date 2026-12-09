@@ -1,7 +1,15 @@
 {
   "東京": {
     "results": [
-      { "id": 1850147, "name": "東京", "latitude": 35.6895, "longitude": 139.69171, "country_code": "JP", "timezone": "Asia/Tokyo" }
+      {
+        "id": 1850147,
+        "name": "東京",
+        "latitude": 35.6895,
+        "longitude": 139.69171,
+        "country_code": "JP",
+        "timezone": "Asia/Tokyo",
+        "country": "日本"
+      }
     ],
     "generationtime_ms": 0.5
   }
