@@ -66,7 +66,7 @@ error_timeout_s = 60
 # 沒有喇叭或 TTS 失敗時，回覆顯示多久後進入 follow_up（毫秒）
 no_speaker_delay_ms = 3000
 # 回覆卡片最短顯示時間（毫秒）：語音很短或先播完時，卡片仍保留到這個時間才進入 follow_up
-min_card_display_ms = 6000
+min_card_display_ms = 10000
 # agent loop 最多呼叫模型幾次
 max_steps = 8
 # 上下文保留的歷史訊息數

@@ -55,7 +55,7 @@ impl Default for ConversationConfig {
             confirm_timeout: Duration::from_secs(30),
             error_timeout: Duration::from_secs(60),
             no_speaker_delay: Duration::from_millis(3000),
-            min_card_display: Duration::from_millis(6000),
+            min_card_display: Duration::from_millis(10000),
             history_messages: 20,
             tts_enabled: true,
             locale: "zh-TW".into(),

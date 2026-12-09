@@ -82,7 +82,7 @@ struct State {
     retry: Option<RetryInfo>,
     /// 等待 playback_done 的 utterance。
     utterance: Option<String>,
-    /// 收音中被取消：下一段送到的語音要丟棄。
+    /// 麥克風已被 agent 關閉：之後才送到的那段語音要丟棄。
     drop_next_audio: bool,
     /// 目前回覆卡片開始顯示的時間（最短顯示時間用）。
     card_shown_at: Option<std::time::Instant>,
@@ -181,7 +181,6 @@ impl Conversation {
     /// 喚醒：進入 listening 並開啟麥克風。
     pub fn wake(&self) {
         let mut st = self.lock();
-        st.drop_next_audio = false;
         self.inner.cancel_turn(&mut st);
         self.inner.stop_audio(&mut st);
         st.retry = None;
@@ -281,16 +280,7 @@ impl Conversation {
         if st.utterance.as_deref() == Some(utterance_id) {
             st.utterance = None;
             if st.phase == Phase::Responding {
-                let min = self.inner.rt.conversation.min_card_display;
-                let shown = st.card_shown_at.map(|t| t.elapsed()).unwrap_or(min);
-                if shown < min {
-                    // 語音比最短顯示時間短：卡片再留一下
-                    let epoch = st.epoch;
-                    drop(st);
-                    self.schedule(min - shown, epoch, Phase::FollowUp);
-                } else {
-                    self.go_follow_up(&mut st);
-                }
+                self.go_follow_up(&mut st);
             }
         }
     }
@@ -310,7 +300,6 @@ impl Conversation {
     /// 取消目前的一切，回到 idle。
     pub fn cancel(&self) {
         let mut st = self.lock();
-        st.drop_next_audio = st.mic_on;
         self.inner.cancel_turn(&mut st);
         self.inner.stop_audio(&mut st);
         self.go_idle(&mut st);
@@ -337,10 +326,34 @@ impl Conversation {
         self.inner.transition(st, Phase::Idle, None, None);
     }
 
+    /// 進入 follow_up（開麥克風等追問）。
+    ///
+    /// 從回覆進來、而卡片還沒顯示滿 `min_card_display` 時，卡片先留在畫面上（麥克風已經開著，
+    /// 使用者看著卡片就能接著說），時間到再收起來。
     fn go_follow_up(&self, st: &mut State) {
         st.utterance = None;
-        let e = self.inner.transition(st, Phase::FollowUp, None, None);
+        let min = self.inner.rt.conversation.min_card_display;
+        let remaining = match (st.phase, &st.card, st.card_shown_at) {
+            (Phase::Responding, Some(_), Some(t)) => min.checked_sub(t.elapsed()),
+            _ => None,
+        }
+        .filter(|d| !d.is_zero());
+        let card = remaining.and(st.card.clone());
+        let e = self.inner.transition(st, Phase::FollowUp, None, card);
         self.schedule(self.inner.rt.conversation.follow_up_timeout, e, Phase::Idle);
+        if let Some(after) = remaining {
+            let weak: Weak<Inner> = Arc::downgrade(&self.inner);
+            tokio::spawn(async move {
+                tokio::time::sleep(after).await;
+                let Some(inner) = weak.upgrade() else { return };
+                let mut st = inner.state.lock().unwrap_or_else(|e| e.into_inner());
+                // 只收卡片，不動 epoch（follow_up 的逾時計時器照常有效）
+                if st.epoch == e && st.phase == Phase::FollowUp && st.card.is_some() {
+                    st.card = None;
+                    inner.emit_ui(&st);
+                }
+            });
+        }
     }
 
     /// 在 `after` 之後，若 phase 沒有再變動，轉到 `target`（Idle 或 FollowUp）。
@@ -594,10 +607,7 @@ impl Conversation {
             st.card_shown_at = Some(std::time::Instant::now());
             (e, st.caps.speaker)
         };
-        let delay = rt
-            .conversation
-            .no_speaker_delay
-            .max(rt.conversation.min_card_display);
+        let delay = rt.conversation.no_speaker_delay;
         let speech = rt
             .speech
             .clone()
@@ -714,6 +724,9 @@ impl Inner {
         let want = st.caps.mic && matches!(st.phase, Phase::Listening | Phase::FollowUp);
         if want != st.mic_on {
             st.mic_on = want;
+            // 麥克風由 agent 關閉（取消、逾時、離開聆聽）後才送到的語音是殘留的，不可當成一句話；
+            // 正常說完（VAD 結束）時語音會先到、之後才關麥克風，不受影響。
+            st.drop_next_audio = !want;
             self.emit(ServerMessage::Capture {
                 mic: want,
                 camera: false,

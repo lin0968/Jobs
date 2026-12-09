@@ -136,7 +136,7 @@ impl Default for ConversationSection {
             confirm_timeout_s: 30,
             error_timeout_s: 60,
             no_speaker_delay_ms: 3000,
-            min_card_display_ms: 6000,
+            min_card_display_ms: 10000,
             max_steps: 8,
             history_messages: 20,
         }

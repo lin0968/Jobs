@@ -444,6 +444,7 @@ async fn tts_then_playback_done() {
 async fn short_speech_keeps_card_for_min_display() {
     let cfg = ConversationConfig {
         min_card_display: Duration::from_millis(400),
+        follow_up_timeout: Duration::from_secs(3),
         ..fast_config()
     };
     let mut f = fixture_with(caps(true, true), cfg);
@@ -456,9 +457,19 @@ async fn short_speech_keeps_card_for_min_display() {
             break utterance_id;
         }
     };
-    // 語音立刻播完，卡片仍要留到最短顯示時間
+    // 語音立刻播完：馬上進入 follow_up（可以接著說），但卡片留到最短顯示時間
     f.conv.playback_done(&id);
-    wait_phase(&mut f.rx, Phase::FollowUp).await;
+    let ui = wait_phase(&mut f.rx, Phase::FollowUp).await;
+    assert!(ui.conversation.card.is_some());
+    assert!(start.elapsed() < Duration::from_millis(350));
+    let cleared = loop {
+        if let ServerMessage::Ui { ui } = next_msg(&mut f.rx).await {
+            if ui.conversation.card.is_none() {
+                break ui;
+            }
+        }
+    };
+    assert_eq!(cleared.conversation.phase, Phase::FollowUp);
     assert!(start.elapsed() >= Duration::from_millis(350));
 }
 
