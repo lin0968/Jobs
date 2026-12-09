@@ -1222,9 +1222,9 @@
   align-items: center;
   gap: 0.4em;
   margin-top: calc(3 * var(--u));
-  font-size: calc(3.6 * var(--u));
-  font-weight: 700;
-  color: #6b7c93;
+  font-size: calc(4.8 * var(--u));
+  font-weight: 800;
+  color: #3d4f66;
 }
 .standby__hint .icon {
   width: 1.1em;
@@ -1248,7 +1248,14 @@
   width: 1.1em;
   height: 1.1em;
 }
-/* 聆聽／思考：字幕下方放「停止」 */
+/* 聆聽／思考：字幕下方放「停止」（夠大，手抖也按得到） */
+.screen--listening .cancel-link,
+.screen--thinking .cancel-link {
+  min-height: 64px;
+  min-width: 160px;
+  justify-content: center;
+  font-size: calc(4.4 * var(--u));
+}
 .screen--listening .layout__footer,
 .screen--thinking .layout__footer {
   flex-direction: column;
@@ -1309,4 +1316,10 @@
 .home__talk {
   bottom: calc(-8.5 * var(--u));
   min-height: 48px;
+}
+/* 長的回答最多顯示 3 行（原本 2 行常把後半句截掉） */
+.caption--answer .caption__text,
+.caption:has(.caption__lead) .caption__text {
+  -webkit-line-clamp: 3;
+  line-clamp: 3;
 }

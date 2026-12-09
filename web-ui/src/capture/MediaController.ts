@@ -188,7 +188,9 @@ export class MediaController {
       this.vad.prime(noise, true);
       for (const f of this.preroll) this.transport.sendBinary(f);
     } else {
-      this.vad = new EnergyVad(DEFAULT_VAD);
+      // 開麥克風就開始的串流：等多久開口由 agent 決定（listen_timeout／follow_up_timeout 到了會關麥克風），
+      // 這裡不自行逾時，避免想一下才開口的人被提早結束
+      this.vad = new EnergyVad({ ...DEFAULT_VAD, noSpeechMs: Number.POSITIVE_INFINITY });
     }
     this.preroll = [];
     this.set({ streaming: true });
