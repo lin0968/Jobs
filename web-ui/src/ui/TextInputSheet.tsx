@@ -17,7 +17,13 @@ export function TextInputSheet({
     if (t && onSend(t)) setText("");
   };
   return (
-    <form className="glass kb-sheet" onSubmit={submit} onClick={(e) => e.stopPropagation()}>
+    <form
+      className="glass kb-sheet"
+      onSubmit={submit}
+      // 按 ✕ 或點輸入列時不可以傳到底下（會把回答一起收掉）
+      onPointerDown={(e) => e.stopPropagation()}
+      onClick={(e) => e.stopPropagation()}
+    >
       <input
         autoFocus
         value={text}

@@ -58,7 +58,8 @@ function AnswerCaption({ text }: { text: string }) {
   useLayoutEffect(() => {
     if (open) return;
     const el = ref.current?.querySelector<HTMLElement>(".caption__text");
-    setClamped(!!el && el.scrollHeight > el.clientHeight + 2);
+    // 容許行高的捨入誤差（兩行的短句曾被誤判成截斷）
+    setClamped(!!el && el.scrollHeight > el.clientHeight + 8);
   }, [text, open]);
   const cls = `${text.length > 30 ? "caption--long" : ""}${open ? " caption--open" : ""}`;
   return (

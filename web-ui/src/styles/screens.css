@@ -1477,7 +1477,8 @@
   text-align: start;
   line-height: 1.5;
 }
-.stage:has(.kb-sheet) .caption-toggle__hint {
+/* 打字模式：狀態列已有麥克風圖示，「可以繼續說」不要疊在回答上 */
+.stage:has(.kb-sheet) .followup-chip {
   display: none;
 }
 @container root (orientation: portrait) {
