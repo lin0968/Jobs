@@ -591,7 +591,7 @@ async fn claim_without_tool_is_retried_then_replaced() {
     let Some(Card::Speech { text }) = ui.conversation.card else {
         panic!("預期文字回答");
     };
-    assert!(text.contains("沒有聽懂"), "{text}");
+    assert!(text.contains("沒有做成"), "{text}");
 }
 
 #[tokio::test]
@@ -761,4 +761,18 @@ async fn tap_then_unheard_says_so() {
         panic!("預期文字回答");
     };
     assert!(text.contains("沒聽清楚"), "{text}");
+}
+
+#[tokio::test(start_paused = true)]
+async fn tap_then_silence_explains_on_screen() {
+    // 點了螢幕卻一直沒出聲：逾時後要用文字說明，不可以默默回到時鐘
+    let mut f = fixture(caps(true, false));
+    f.conv.wake();
+    wait_phase(&mut f.rx, Phase::Listening).await;
+    let ui = wait_phase(&mut f.rx, Phase::Responding).await;
+    let Some(Card::Speech { text }) = ui.conversation.card else {
+        panic!("預期文字說明");
+    };
+    assert!(text.contains("沒有聽到聲音"), "{text}");
+    wait_phase(&mut f.rx, Phase::Idle).await;
 }

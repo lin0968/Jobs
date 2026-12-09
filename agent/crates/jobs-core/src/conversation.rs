@@ -380,6 +380,24 @@ impl Conversation {
             }
             match target {
                 Phase::FollowUp => conv.go_follow_up(&mut st),
+                // 點了螢幕卻一直沒聽到聲音：不要默默回到時鐘，用文字說明（聽障者只看畫面）
+                Phase::Idle if st.phase == Phase::Listening && st.woke_by_tap => {
+                    st.woke_by_tap = false;
+                    let card = Card::Speech {
+                        text:
+                            "沒有聽到聲音。可以再點一次螢幕說話，或點左下角的「⌨ 打字」改用打字。"
+                                .into(),
+                    };
+                    let e = conv
+                        .inner
+                        .transition(&mut st, Phase::Responding, None, Some(card));
+                    drop(st);
+                    conv.schedule(
+                        conv.inner.rt.conversation.no_speaker_delay * 2,
+                        e,
+                        Phase::Idle,
+                    );
+                }
                 _ => {
                     conv.inner.cancel_turn(&mut st);
                     conv.go_idle(&mut st);

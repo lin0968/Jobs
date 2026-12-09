@@ -139,7 +139,8 @@ const FACT_MARKERS: &[&str] = &["°C", "%", "降雨機率"];
 
 const CLAIM_NUDGE: &str = "（系統提醒）你剛才沒有成功呼叫任何工具，卻說事情已經做了、正在做，或講出了沒查過的數字。這是錯的：沒有呼叫工具就什麼都沒有發生，也沒有任何資料。請現在呼叫對應的工具去做或去查；如果工具失敗、沒有合適的工具或資訊不夠，就照實說做不到或反問使用者。";
 
-const CLAIM_FALLBACK: &str = "抱歉，我剛剛沒有聽懂，可以再說一次嗎？";
+// 打字的人也會看到這句，不要用「聽」；說清楚沒有變更，請他換個說法
+const CLAIM_FALLBACK: &str = "抱歉，這次沒有做成，什麼都沒有變更。可以換個說法再說一次嗎？";
 
 impl Default for ToolCallingLoop {
     fn default() -> Self {
