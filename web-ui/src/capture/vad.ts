@@ -26,7 +26,8 @@ export interface VadOptions {
 }
 
 export const DEFAULT_VAD: VadOptions = {
-  silenceMs: 800,
+  // 句中停頓（「臥室燈打開。然後…」）常超過 0.8 秒，太短會把後半句切掉、在思考時沒錄到
+  silenceMs: 1200,
   maxMs: 15_000,
   noSpeechMs: 15_000,
   minSpeechMs: 160,

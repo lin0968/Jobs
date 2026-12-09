@@ -15,12 +15,12 @@ function run(vad: EnergyVad, pattern: [level: number, ms: number][]): VadEvent[]
 }
 
 describe("EnergyVad", () => {
-  it("說話後靜音 800ms → end(vad)", () => {
+  it("說話後靜音 1200ms → end(vad)", () => {
     const vad = new EnergyVad();
     const events = run(vad, [
       [0.002, 400],
       [0.2, 1000],
-      [0.002, 760],
+      [0.002, 1160],
     ]);
     expect(events).toEqual([{ type: "speech_start" }]);
     expect(vad.process(0.002, FRAME)).toEqual({ type: "end", reason: "vad" });
@@ -63,7 +63,7 @@ describe("EnergyVad", () => {
       [0.2, 5000],
     ]);
     expect(events).toEqual([{ type: "speech_start" }]);
-    expect(run(vad, [[0.002, 800]])).toEqual([{ type: "end", reason: "vad" }]);
+    expect(run(vad, [[0.002, 1200]])).toEqual([{ type: "end", reason: "vad" }]);
   });
 
   it("背景噪音較大時門檻跟著提高", () => {
@@ -84,7 +84,7 @@ describe("EnergyVad", () => {
     const vad = new EnergyVad();
     vad.prime(0.005, true);
     expect(vad.hasSpeech).toBe(true);
-    const events = run(vad, [[0.002, 800]]);
+    const events = run(vad, [[0.002, 1200]]);
     expect(events).toEqual([{ type: "end", reason: "vad" }]);
   });
 });
