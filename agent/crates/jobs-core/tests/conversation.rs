@@ -340,6 +340,14 @@ async fn reject_and_timeout_cancel() {
     f.conv.user_text("關掉客廳冷氣");
     wait_phase(&mut f.rx, Phase::Confirming).await;
     f.conv.ui_action(UiAction::Reject, None, None);
+    // 按取消要說一聲，不能默默消失
+    let ui = wait_phase(&mut f.rx, Phase::Responding).await;
+    assert!(
+        matches!(&ui.conversation.card, Some(Card::Speech { text }) if text.contains("已取消")),
+        "{:?}",
+        ui.conversation.card
+    );
+    assert_eq!(f.ac_calls.load(Ordering::SeqCst), 0);
     wait_phase(&mut f.rx, Phase::Idle).await;
 
     // 逾時＝取消

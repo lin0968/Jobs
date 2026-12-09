@@ -143,12 +143,15 @@ impl RuleRouter {
         if core.is_empty() || core.chars().count() > self.max_chars {
             return RouteOutcome::PassThrough;
         }
-        if core.chars().count() <= 6
-            && self
-                .cancel_words
-                .iter()
-                .any(|w| core.starts_with(w.as_str()))
-        {
+        // 只有整句就是「取消／算了」（可帶語助詞）才結束對話；
+        // 「取消倒數」「取消鬧鐘」是要取消某件事，要交給模型
+        const FILLERS: &[&str] = &[
+            "", "啦", "吧", "了", "喔", "啊", "好了", "了啦", "吧啦", "掉",
+        ];
+        if self.cancel_words.iter().any(|w| {
+            core.strip_prefix(w.as_str())
+                .is_some_and(|rest| FILLERS.contains(&rest))
+        }) {
             return RouteOutcome::Handled(RouteAction::Cancel);
         }
         if self.back_words.contains(&core) {
@@ -309,6 +312,11 @@ mod tests {
         assert_eq!(
             r.route_text("取消明天早上七點的鬧鐘"),
             RouteOutcome::PassThrough
+        );
+        assert_eq!(r.route_text("取消倒數"), RouteOutcome::PassThrough);
+        assert_eq!(
+            r.route_text("不用了"),
+            RouteOutcome::Handled(RouteAction::Cancel)
         );
     }
 }

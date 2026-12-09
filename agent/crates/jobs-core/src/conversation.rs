@@ -940,7 +940,15 @@ impl ToolExecutor for TurnExecutor {
             conv.log("confirm", json!({"tool": name, "confirmed": confirmed}))
                 .await;
             if !confirmed {
-                return ToolOutput::cancelled();
+                if self.cancel.is_cancelled() {
+                    return ToolOutput::cancelled();
+                }
+                // 使用者按取消或倒數到了：說一聲，不要默默消失（不然不知道到底做了沒）
+                return ToolOutput::success("使用者取消了，這個動作沒有執行。").with_card(
+                    Card::Speech {
+                        text: "好的，已取消，什麼都沒有變更。".into(),
+                    },
+                );
             }
         }
 
