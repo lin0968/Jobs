@@ -150,3 +150,12 @@ def test_adjust_amount(run_tool):
     run_tool(SKILL_DIR, "home_device_set", {"device": "冷氣", "room": "客廳", "value": 26})
     up2 = run_tool(SKILL_DIR, "home_device_set", {"device": "冷氣", "room": "客廳", "adjust": "up", "amount": 2})
     assert up2.card["value"] == "28"
+
+
+def test_status_title_names_filtered_device(run_tool):
+    # 只查燈時標題要寫「客廳的燈」，不可寫「客廳家電狀態／共 1 台」讓人以為客廳只有一台
+    status = run_tool(SKILL_DIR, "home_device_status", {"room": "客廳", "device": "燈"})
+    assert status.card["title"] == "客廳的燈"
+    assert status.card["body"].startswith("1 台燈，")
+    status = run_tool(SKILL_DIR, "home_device_status", {"room": "客廳"})
+    assert status.card["title"] == "客廳家電狀態"

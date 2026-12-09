@@ -323,8 +323,11 @@ def home_device_status(params: dict) -> dict:
             on_count += 1
         items.append({"label": device_label(dev), "value": text})
         lines.append(f"- {device_label(dev)}（id={dev['id']}）：{text}")
-    title = f"{room}家電狀態" if room else "家電狀態"
-    body = f"共 {len(devices)} 台設備，{on_count} 台確認開啟中"
+    # 有指定設備時標題寫出設備，避免「客廳家電狀態／共 1 台」被看成客廳只有一台家電
+    where = room or "家裡"
+    title = f"{where}的{query}" if query else f"{where}家電狀態"
+    noun = query or "設備"
+    body = f"{len(devices)} 台{noun}，{on_count} 台開著"
     return {"content": f"{body}：\n" + "\n".join(lines),
             "card": {"kind": "info", "title": title, "body": body, "items": items}}
 
