@@ -1262,3 +1262,51 @@
 .weather__side .weather-art {
   max-height: min(calc(28 * var(--u)), 17vh);
 }
+/* 監視畫面：沒有畫面時顯示「連線中」；右下角說話入口（對話列出現時在它上方） */
+.monitor__live--waiting {
+  background: rgb(30 40 55 / 0.45);
+}
+.monitor__talk {
+  position: absolute;
+  right: calc(3 * var(--u));
+  bottom: calc(3 * var(--u));
+  z-index: 1;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4em;
+  min-height: 48px;
+  padding: calc(1 * var(--u)) calc(3.5 * var(--u));
+  font-size: calc(3.6 * var(--u));
+  font-weight: 800;
+  color: var(--accent);
+}
+.monitor__talk .icon {
+  width: 1.1em;
+  height: 1.1em;
+}
+/* 資訊卡：欄位名稱不斷行、值可以換行，內容太多時卡片內捲動而不是被切掉 */
+.info {
+  overflow-y: auto;
+}
+.info__item {
+  min-width: 0;
+  flex-wrap: wrap;
+  row-gap: 0.15em;
+}
+.info__item dt {
+  flex: none;
+  white-space: nowrap;
+}
+/* 值放不下時整段換到下一行，而不是一字一行 */
+.info__item dd {
+  flex: 0 1 auto;
+  max-width: 100%;
+}
+/* 主畫面：「跟我說話」不壓到方塊 */
+.home {
+  bottom: calc(10 * var(--u));
+}
+.home__talk {
+  bottom: calc(-8.5 * var(--u));
+  min-height: 48px;
+}

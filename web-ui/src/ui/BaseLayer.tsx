@@ -74,12 +74,12 @@ export function BaseLayer({ base, now, weather, offline, cameraStream, act }: Pr
         </section>
       );
     case "app":
-      return <AppPage appId={base.app_id} cameraStream={cameraStream} />;
+      return <AppPage appId={base.app_id} cameraStream={cameraStream} onTalk={() => act("wake")} />;
   }
 }
 
-function AppPage({ appId, cameraStream }: { appId: AppId; cameraStream: MediaStream | null }) {
-  if (appId === "camera") return <CameraPage stream={cameraStream} />;
+function AppPage({ appId, cameraStream, onTalk }: { appId: AppId; cameraStream: MediaStream | null; onTalk: () => void }) {
+  if (appId === "camera") return <CameraPage stream={cameraStream} onTalk={onTalk} />;
   const label = APPS.find((a) => a.id === appId)?.label ?? appId;
   return (
     <section className="appview appview--empty">
@@ -93,7 +93,7 @@ function AppPage({ appId, cameraStream }: { appId: AppId; cameraStream: MediaStr
 }
 
 /** 雲監視器（UI-13 底層）：agent 開啟鏡頭擷取時顯示本機鏡頭預覽，否則顯示佔位畫面 */
-function CameraPage({ stream }: { stream: MediaStream | null }) {
+function CameraPage({ stream, onTalk }: { stream: MediaStream | null; onTalk: () => void }) {
   const video = useRef<HTMLVideoElement>(null);
   useEffect(() => {
     const v = video.current;
@@ -122,10 +122,19 @@ function CameraPage({ stream }: { stream: MediaStream | null }) {
           <i className="dot dot--green" />
           客廳・即時監控
         </span>
-        <span className="monitor__live">
-          <i className="dot dot--red" />
-          LIVE
-        </span>
+        {/* 有畫面才顯示 LIVE，避免與「等待監視器畫面」互相矛盾 */}
+        {stream ? (
+          <span className="monitor__live">
+            <i className="dot dot--red" />
+            LIVE
+          </span>
+        ) : (
+          <span className="monitor__live monitor__live--waiting">連線中</span>
+        )}
+        <button type="button" className="glass pill monitor__talk" onClick={onTalk}>
+          <Icon name="mic" />
+          跟我說話
+        </button>
       </div>
     </section>
   );
