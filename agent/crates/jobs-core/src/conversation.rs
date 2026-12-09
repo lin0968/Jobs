@@ -919,8 +919,12 @@ impl ToolExecutor for TurnExecutor {
                 conv.inner
                     .transition(&mut st, Phase::Confirming, transcript, Some(card));
             }
+            let mut timed_out = false;
             let confirmed = tokio::select! {
-                r = tokio::time::timeout(timeout, rx) => matches!(r, Ok(Ok(true))),
+                r = tokio::time::timeout(timeout, rx) => {
+                    timed_out = r.is_err();
+                    matches!(r, Ok(Ok(true)))
+                }
                 _ = self.cancel.cancelled() => false,
             };
             {
@@ -947,7 +951,13 @@ impl ToolExecutor for TurnExecutor {
                 // 使用者按取消或倒數到了：說一聲，不要默默消失（不然不知道到底做了沒）
                 return ToolOutput::success("使用者取消了，這個動作沒有執行。").with_card(
                     Card::Speech {
-                        text: "好的，已取消，什麼都沒有變更。".into(),
+                        // 逾時要說清楚是「沒回應所以沒做」，不然走開回來的人以為被拒絕
+                        text: if timed_out {
+                            "剛剛沒有收到確認，所以我沒有執行，什麼都沒有變更。要的話可以再說一次。"
+                        } else {
+                            "好的，已取消，什麼都沒有變更。"
+                        }
+                        .into(),
                     },
                 );
             }

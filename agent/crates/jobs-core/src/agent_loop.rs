@@ -266,6 +266,8 @@ impl AgentLoop for ToolCallingLoop {
             // 每張卡的文字都來自工具讀回的實際狀態；多件事都成功時直接用它們回答，
             // 不讓模型自己重寫數字（曾發生「調暗至 50%」但實際是 60%）
             let mut step_speech: Vec<String> = Vec::new();
+            // 天氣、資訊卡是資料，使用者常在比較（「哪裡比較熱」）：要交回模型先講結論，不直接串起來念
+            let mut step_only_actions = true;
             for call in &calls {
                 if cancel.is_cancelled() {
                     return Err(LoopError::Cancelled);
@@ -281,6 +283,12 @@ impl AgentLoop for ToolCallingLoop {
                     any_success = true;
                     outcome.last_failure = None;
                     if let Some(card) = out.card {
+                        if !matches!(
+                            card,
+                            Card::Device { .. } | Card::QuickDone { .. } | Card::Speech { .. }
+                        ) {
+                            step_only_actions = false;
+                        }
                         if matches!(card, Card::Device { .. } | Card::QuickDone { .. }) {
                             outcome.actions.push(card.speech_text());
                         }
@@ -300,7 +308,7 @@ impl AgentLoop for ToolCallingLoop {
             if self.stop_on_card && outcome.card.is_some() && step_cards == 1 && !step_failed {
                 return Ok(outcome);
             }
-            if step_cards > 1 && !step_failed && step_cards == calls.len() {
+            if step_cards > 1 && !step_failed && step_cards == calls.len() && step_only_actions {
                 let text = step_speech
                     .iter()
                     .map(|s| s.trim().trim_end_matches(['。', '.']).to_string())
