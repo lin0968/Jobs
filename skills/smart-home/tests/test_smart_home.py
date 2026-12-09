@@ -173,3 +173,10 @@ def test_taiwanese_light_alias(run_tool):
     run = run_tool(SKILL_DIR, "home_device_set", {"room": "客廳", "device": "電火", "power": False})
     assert run.result["ok"] is True
     assert run.card["device"] == "燈"
+
+
+def test_single_device_without_room(run_tool):
+    # 家裡只有一台電視：不說房間也直接做
+    run = run_tool(SKILL_DIR, "home_device_set", {"device": "電視", "power": False})
+    assert run.result["ok"] is True
+    assert run.card["room"] == "客廳"
