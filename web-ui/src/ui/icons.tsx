@@ -104,6 +104,14 @@ const LINE: Record<string, ReactNode> = {
   power: <path d="M12 3v8M7 6.3a7.5 7.5 0 1 0 10 0" />,
   thermometer: <path d="M10 14.5V5a2 2 0 0 1 4 0v9.5a4 4 0 1 1-4 0Z" />,
   home: <path d="M3.5 11 12 4l8.5 7M6 9.5V20h4.5v-5h3v5H18V9.5" />,
+  apps: (
+    <>
+      <rect x="4" y="4" width="6.5" height="6.5" rx="1.5" />
+      <rect x="13.5" y="4" width="6.5" height="6.5" rx="1.5" />
+      <rect x="4" y="13.5" width="6.5" height="6.5" rx="1.5" />
+      <rect x="13.5" y="13.5" width="6.5" height="6.5" rx="1.5" />
+    </>
+  ),
   home_power: (
     <>
       <path d="M3.5 11 12 4l8.5 7M6 9.5V20h12V9.5" />

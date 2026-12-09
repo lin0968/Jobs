@@ -119,8 +119,9 @@ function CameraPage({ stream, onTalk }: { stream: MediaStream | null; onTalk: ()
           </div>
         )}
         <span className="monitor__tag">
-          <i className="dot dot--green" />
-          客廳・即時監控
+          {/* 還沒有畫面時不亮綠燈，免得和「連線中」互相矛盾 */}
+          <i className={`dot ${stream ? "dot--green" : "dot--gray"}`} />
+          客廳・{stream ? "即時監控" : "監視器"}
         </span>
         {/* 有畫面才顯示 LIVE，避免與「等待監視器畫面」互相矛盾 */}
         {stream ? (

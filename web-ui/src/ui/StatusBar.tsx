@@ -89,7 +89,7 @@ export function StatusBar(p: Props) {
             <Icon name="keyboard" /> 文字輸入
           </button>
           <button type="button" role="menuitem" onClick={() => (setMenu(false), p.onGoHome())}>
-            <Icon name="home" /> 應用程式
+            <Icon name="apps" /> 應用程式
           </button>
           <button type="button" role="menuitem" onClick={() => (setMenu(false), p.onGoStandby())}>
             <Icon name="alarm" /> 時鐘待機

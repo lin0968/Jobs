@@ -1368,3 +1368,14 @@
     font-size: calc(5 * var(--u));
   }
 }
+/* 展開的對話卡片蓋在待機時鐘上時，把底下的大時鐘淡掉，避免透出來疊字 */
+.stage:has(.convo--expanded) .standby__clock,
+.stage:has(.convo--expanded) .standby__date,
+.stage:has(.convo--expanded) .standby__hint {
+  opacity: 0;
+  transition: opacity 0.2s;
+}
+.dot--gray {
+  background: #9aa7b8;
+  box-shadow: none;
+}
