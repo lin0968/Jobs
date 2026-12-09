@@ -309,7 +309,21 @@ def alarm_cancel(params: dict) -> dict:
     }
 
 
-COMMANDS = {"set": alarm_set, "list": alarm_list, "cancel": alarm_cancel}
+def alarm_cancel_all(_params: dict) -> dict:
+    """刪掉全部鬧鐘（工具設定 confirm，執行前已由使用者在確認卡同意）。"""
+    alarms = load_alarms()
+    if not alarms:
+        raise ToolError("目前沒有任何鬧鐘")
+    names = "、".join(describe(a) for a in sorted(alarms, key=lambda a: a["at"]))
+    save_alarms([])
+    return {
+        "content": f"已刪掉全部 {len(alarms)} 個鬧鐘：{names}",
+        "card": {"kind": "quick_done", "title": "鬧鐘已全部刪除", "value": f"{len(alarms)} 個",
+                 "caption": "已清空", "icon": "check"},
+    }
+
+
+COMMANDS = {"set": alarm_set, "list": alarm_list, "cancel": alarm_cancel, "cancel_all": alarm_cancel_all}
 
 
 def main() -> int:
@@ -318,7 +332,7 @@ def main() -> int:
     try:
         command = sys.argv[1] if len(sys.argv) > 1 else ""
         if command not in COMMANDS:
-            raise ToolError(f"未知的子指令「{command}」（應為 set / list / cancel）")
+            raise ToolError(f"未知的子指令「{command}」（應為 set / list / cancel / cancel_all）")
         emit({"type": "result", "ok": True, **COMMANDS[command](read_params())})
     except ToolError as e:
         emit({"type": "result", "ok": False, "error": str(e), "retryable": e.retryable})

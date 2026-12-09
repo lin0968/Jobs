@@ -1,7 +1,7 @@
 {
   "$schema": "../../schema/tool.schema.json",
   "name": "alarm_cancel",
-  "description": "取消一個鬧鐘。使用者說時間（「取消明天六點半那個」）就給 time（和 day）；說「剛剛那個」就給 latest=true；只有一個鬧鐘時可以都不給。不必先列出鬧鐘。",
+  "description": "取消一個鬧鐘。使用者說時間（「取消明天六點半那個」）就給 time（和 day）；說「剛剛那個」就給 latest=true；只有一個鬧鐘時可以都不給。不必先列出鬧鐘。要刪掉全部時改用 alarm_cancel_all（會先確認）。",
   "parameters": {
     "type": "object",
     "properties": {

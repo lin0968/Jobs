@@ -1,0 +1,20 @@
+{
+  "$schema": "../../schema/tool.schema.json",
+  "name": "alarm_cancel_all",
+  "description": "刪掉全部鬧鐘。使用者說「全部刪掉／清空鬧鐘」時用這個，不要一個一個 alarm_cancel。執行前會先請使用者確認。",
+  "parameters": {
+    "type": "object",
+    "properties": {}
+  },
+  "exec": {
+    "runtime": "python",
+    "entry": "scripts/alarm.py",
+    "args": [
+      "cancel_all"
+    ],
+    "timeout_ms": 10000
+  },
+  "confirm": true,
+  "confirm_template": "確定要刪掉所有鬧鐘嗎？",
+  "long_running": false
+}

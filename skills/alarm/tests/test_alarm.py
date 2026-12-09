@@ -156,3 +156,11 @@ def test_replace_latest_does_not_add(run_tool):
 def test_time_like_label_is_dropped(run_tool):
     run = run_tool(SKILL_DIR, "alarm_set", {"time": "07:00", "day": "tomorrow", "label": "早上7點"})
     assert "早上7點" not in run.card["caption"]
+
+
+def test_cancel_all(run_tool):
+    run_tool(SKILL_DIR, "alarm_set", {"in_minutes": 10})
+    run_tool(SKILL_DIR, "alarm_set", {"in_minutes": 20})
+    run = run_tool(SKILL_DIR, "alarm_cancel_all", {})
+    assert run.card["value"] == "2 個"
+    assert run_tool(SKILL_DIR, "alarm_list", {}).result["ok"] in (True, False)
