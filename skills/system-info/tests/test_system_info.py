@@ -15,7 +15,11 @@ def test_system_info_card(run_tool):
     assert card["kind"] == "info"
     assert card["title"] == "系統資訊"
     labels = [i["label"] for i in card["items"]]
-    assert labels[:3] == ["作業系統", "架構", "CPU 核心數"]
+    assert "CPU 核心數" in labels and "架構" in labels
+    assert "作業系統" not in labels and "Python" not in labels  # 已在 body／只給模型
+    cpu = next((i["value"] for i in card["items"] if i["label"] == "CPU 使用率"), None)
+    assert cpu is not None and cpu.endswith("%") and 0 <= int(cpu[:-1]) <= 100
+    assert any(label.startswith("記憶體") for label in labels)
     assert any(label.startswith("磁碟") for label in labels)
     assert all(isinstance(i["value"], str) and i["value"] for i in card["items"])
 

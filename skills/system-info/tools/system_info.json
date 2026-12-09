@@ -1,9 +1,16 @@
 {
   "$schema": "../../schema/tool.schema.json",
   "name": "system_info",
-  "description": "取得這台電腦（機器人大腦）的系統資訊：作業系統、CPU 核心數、記憶體、開機時間、磁碟用量。",
-  "parameters": { "type": "object", "properties": {} },
-  "exec": { "runtime": "python", "entry": "scripts/system_info.py", "timeout_ms": 10000 },
+  "description": "取得這台電腦（機器人大腦）的系統資訊：即時 CPU 使用率、記憶體使用量、磁碟用量、開機時間、作業系統、CPU 核心數。使用者問「CPU／記憶體用了多少」「電腦會不會很忙」時使用。",
+  "parameters": {
+    "type": "object",
+    "properties": {}
+  },
+  "exec": {
+    "runtime": "python",
+    "entry": "scripts/system_info.py",
+    "timeout_ms": 10000
+  },
   "confirm": false,
   "long_running": false
 }

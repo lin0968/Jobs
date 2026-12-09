@@ -155,16 +155,22 @@ def resolve_at(time_str: str, day: str | None) -> datetime:
 
 
 def alarm_set(params: dict) -> dict:
-    time_str = params.get("time")
-    if not isinstance(time_str, str):
-        raise ToolError("缺少參數 time（HH:MM）")
-    day = params.get("day")
-    if day is not None and not isinstance(day, str):
-        raise ToolError("day 必須是字串")
     label = params.get("label")
     label = label.strip() if isinstance(label, str) and label.strip() else None
-
-    at = resolve_at(time_str, day)
+    in_minutes = params.get("in_minutes")
+    if in_minutes is not None:
+        # 「十分鐘後」：由工具依現在時間換算，不讓模型自己算
+        if isinstance(in_minutes, bool) or not isinstance(in_minutes, int) or not 1 <= in_minutes <= 24 * 60:
+            raise ToolError("幾分鐘後要在 1 到 1440 分鐘之間")
+        at = (now() + timedelta(minutes=in_minutes)).replace(second=0, microsecond=0)
+    else:
+        time_str = params.get("time")
+        if not isinstance(time_str, str):
+            raise ToolError("請說出鬧鐘的時間，例如早上七點，或是幾分鐘後")
+        day = params.get("day")
+        if day is not None and not isinstance(day, str):
+            raise ToolError("day 必須是字串")
+        at = resolve_at(time_str, day)
     alarms = load_alarms()
     existing = next((a for a in alarms if a["at"] == at.isoformat() and a.get("label") == label), None)
     if existing:
@@ -251,10 +257,12 @@ def alarm_cancel(params: dict) -> dict:
     alarms.remove(target)
     save_alarms(alarms)
     at = datetime.fromisoformat(target["at"])
+    # 卡片寫出是哪一個（含名稱），使用者才看得出有沒有取消錯
+    caption = caption_for(at) + (f"・{target['label']}" if target.get("label") else "")
     return {
         "content": f"已取消鬧鐘：{describe(target)}",
         "card": {"kind": "quick_done", "title": "鬧鐘已取消", "value": f"{at:%H:%M}",
-                 "caption": caption_for(at), "icon": "check"},
+                 "caption": caption, "icon": "check"},
     }
 
 

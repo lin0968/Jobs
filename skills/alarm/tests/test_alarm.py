@@ -65,7 +65,7 @@ def test_list_and_cancel(run_tool, tmp_path):
 
     cancelled = run_tool(SKILL_DIR, "alarm_cancel", {"id": wake_id}, env=NOW)
     assert cancelled.card == {"kind": "quick_done", "title": "鬧鐘已取消", "value": "07:00",
-                              "caption": "明天早上", "icon": "check"}
+                              "caption": "明天早上・起床", "icon": "check"}
     assert len(run_tool(SKILL_DIR, "alarm_list", {}, env=NOW).card["items"]) == 1
 
     again = run_tool(SKILL_DIR, "alarm_cancel", {"id": wake_id}, env=NOW)
@@ -102,3 +102,19 @@ def test_cancel_latest_and_only_one(run_tool):
     assert only.card["value"] == "07:00"
     none_left = run_tool(SKILL_DIR, "alarm_cancel", {}, env=NOW)
     assert none_left.result["error"] == "目前沒有設定任何鬧鐘"
+
+
+def test_set_in_minutes(run_tool):
+    run = run_tool(SKILL_DIR, "alarm_set", {"in_minutes": 10}, env=NOW)
+    assert run.card["value"] == "22:10"
+    assert run.card["caption"] == "今天晚上"
+    late = run_tool(SKILL_DIR, "alarm_set", {"in_minutes": 150}, env=NOW)
+    assert late.card["value"] == "00:30" and late.card["caption"].startswith("明天")
+    assert run_tool(SKILL_DIR, "alarm_set", {"in_minutes": 0}, env=NOW).result["ok"] is False
+    assert run_tool(SKILL_DIR, "alarm_set", {}, env=NOW).result["ok"] is False
+
+
+def test_cancel_card_shows_label(run_tool):
+    run_tool(SKILL_DIR, "alarm_set", {"time": "06:30", "day": "tomorrow", "label": "起床"}, env=NOW)
+    done = run_tool(SKILL_DIR, "alarm_cancel", {"time": "06:30"}, env=NOW)
+    assert done.card["caption"] == "明天早上・起床"

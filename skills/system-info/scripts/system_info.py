@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""system_info：跨平台（標準函式庫）取得作業系統、CPU、記憶體、開機時間、磁碟用量。
+"""system_info：跨平台（標準函式庫）取得作業系統、CPU（含即時使用率）、記憶體（含使用量）、開機時間、磁碟用量。
 
 取不到的項目（例如某平台沒有 uptime）就略過，不會失敗。協定見 skills/SPEC.md §4。
 """
@@ -51,7 +51,8 @@ def uptime_seconds() -> float | None:
     return None
 
 
-def memory_total_bytes() -> int | None:
+def memory_bytes() -> tuple[int, int | None] | None:
+    """回傳（總量, 可用量）；可用量取不到時為 None。"""
     try:
         if sys.platform == "win32":
             import ctypes
@@ -66,17 +67,77 @@ def memory_total_bytes() -> int | None:
             stat = MemoryStatusEx()
             stat.dwLength = ctypes.sizeof(stat)
             if ctypes.windll.kernel32.GlobalMemoryStatusEx(ctypes.byref(stat)):
-                return int(stat.ullTotalPhys)
+                return int(stat.ullTotalPhys), int(stat.ullAvailPhys)
             return None
         if os.path.exists("/proc/meminfo"):
+            info = {}
             with open("/proc/meminfo", encoding="ascii") as f:
                 for line in f:
-                    if line.startswith("MemTotal:"):
-                        return int(line.split()[1]) * 1024
+                    key, _, rest = line.partition(":")
+                    if rest.split():
+                        info[key] = int(rest.split()[0]) * 1024
+            if "MemTotal" in info:
+                return info["MemTotal"], info.get("MemAvailable")
+            return None
         value = _sysctl("hw.memsize")
-        return int(value) if value and value.isdigit() else None
+        if not (value and value.isdigit()):
+            return None
+        return int(value), _mac_available_bytes()
     except Exception:  # noqa: BLE001
         return None
+
+
+def _mac_available_bytes() -> int | None:
+    """macOS：可用 ≈ (free + inactive + speculative) 頁。"""
+    try:
+        out = subprocess.run(["vm_stat"], capture_output=True, text=True, timeout=3).stdout
+        page = int(out.split("page size of")[1].split()[0]) if "page size of" in out else 4096
+        pages = {}
+        for line in out.splitlines()[1:]:
+            key, _, value = line.partition(":")
+            value = value.strip().rstrip(".")
+            if value.isdigit():
+                pages[key.strip()] = int(value)
+        return page * sum(pages.get(k, 0) for k in ("Pages free", "Pages inactive", "Pages speculative"))
+    except (OSError, subprocess.SubprocessError, ValueError, IndexError):
+        return None
+
+
+def _cpu_times() -> tuple[float, float] | None:
+    """回傳（閒置, 總計）累計時間；取不到時 None。"""
+    if sys.platform == "win32":
+        import ctypes
+        idle, kernel, user = ctypes.c_ulonglong(), ctypes.c_ulonglong(), ctypes.c_ulonglong()
+        if not ctypes.windll.kernel32.GetSystemTimes(ctypes.byref(idle), ctypes.byref(kernel), ctypes.byref(user)):
+            return None
+        return float(idle.value), float(kernel.value + user.value)  # kernel 已包含 idle
+    if os.path.exists("/proc/stat"):
+        with open("/proc/stat", encoding="ascii") as f:
+            fields = [float(x) for x in f.readline().split()[1:]]
+        idle = fields[3] + (fields[4] if len(fields) > 4 else 0)  # idle + iowait
+        return idle, sum(fields)
+    return None
+
+
+def cpu_percent(interval: float = 0.5) -> float | None:
+    """取樣 interval 秒的整體 CPU 使用率（%）。"""
+    try:
+        a = _cpu_times()
+        if a is not None:
+            time.sleep(interval)
+            b = _cpu_times()
+            if b is None or b[1] <= a[1]:
+                return None
+            return max(0.0, min(100.0, (1 - (b[0] - a[0]) / (b[1] - a[1])) * 100))
+        if sys.platform == "darwin":  # macOS：top 第二次取樣才是即時值
+            out = subprocess.run(["top", "-l", "2", "-n", "0", "-s", "1"], capture_output=True, text=True,
+                                 timeout=5).stdout
+            line = [ln for ln in out.splitlines() if ln.startswith("CPU usage")][-1]
+            idle = float(line.split("%")[-2].split()[-1])
+            return max(0.0, 100 - idle)
+    except Exception:  # noqa: BLE001
+        return None
+    return None
 
 
 def os_name() -> str:
@@ -124,14 +185,19 @@ def disk_root() -> str:
 
 
 def run() -> dict:
-    items = [
-        {"label": "作業系統", "value": os_name()},
-        {"label": "架構", "value": platform.machine() or "未知"},
-        {"label": "CPU 核心數", "value": str(os.cpu_count() or "未知")},
-    ]
-    mem = memory_total_bytes()
+    items = []
+    cpu = cpu_percent()
+    if cpu is not None:
+        items.append({"label": "CPU 使用率", "value": f"{cpu:.0f}%"})
+    mem = memory_bytes()
     if mem:
-        items.append({"label": "記憶體", "value": fmt_bytes(mem)})
+        total, avail = mem
+        if avail is not None and total:
+            used = total - avail
+            items.append({"label": "記憶體使用",
+                          "value": f"{fmt_bytes(used)} / {fmt_bytes(total)}（{used / total * 100:.0f}%）"})
+        else:
+            items.append({"label": "記憶體", "value": fmt_bytes(total)})
     up = uptime_seconds()
     if up is not None:
         items.append({"label": "已開機", "value": fmt_duration(up)})
@@ -144,11 +210,13 @@ def run() -> dict:
                                f"剩餘 {fmt_bytes(usage.free)}"})
     except OSError:
         pass
-    items.append({"label": "Python", "value": platform.python_version()})
+    items.append({"label": "CPU 核心數", "value": str(os.cpu_count() or "未知")})
+    items.append({"label": "架構", "value": platform.machine() or "未知"})
 
     content = "\n".join(f"- {i['label']}：{i['value']}" for i in items)
     return {
-        "content": f"這台電腦的系統資訊：\n{content}",
+        # 作業系統已在卡片 body；Python 版本只給模型參考，不放卡片
+        "content": f"這台電腦的系統資訊（{os_name()}，Python {platform.python_version()}）：\n{content}",
         "card": {"kind": "info", "title": "系統資訊", "body": os_name(), "items": items},
     }
 
