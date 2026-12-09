@@ -1340,3 +1340,31 @@
   font-weight: 800;
   color: var(--accent);
 }
+/* 長的文字回答：字縮小一點、最多 6 行，不要把重點截掉 */
+.caption--long {
+  font-size: calc(6.5 * var(--u));
+}
+.caption--answer.caption--long .caption__text {
+  -webkit-line-clamp: 6;
+  line-clamp: 6;
+}
+@container root (orientation: portrait) {
+  .caption--long {
+    font-size: calc(7.5 * var(--u));
+  }
+  .caption--answer.caption--long .caption__text {
+    -webkit-line-clamp: 8;
+    line-clamp: 8;
+  }
+}
+/* 直式手機：「跟我說話」放大、移到方塊下方，不壓到最後一格 */
+@container root (orientation: portrait) {
+  .home {
+    bottom: calc(19 * var(--u));
+  }
+  .home__talk {
+    bottom: calc(-15.5 * var(--u));
+    min-height: 56px;
+    font-size: calc(5 * var(--u));
+  }
+}

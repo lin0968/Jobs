@@ -88,7 +88,11 @@ function Expanded({ screen, act, wake, speaking }: { screen: Screen; act: Act; w
         <Layout
           variant="orb"
           hero={<Orb variant="speaking" size="xl" onTap={wake} label="打斷並重新說話" />}
-          footer={<CaptionPill tone="answer">{screen.card.text}</CaptionPill>}
+          footer={
+            <CaptionPill tone="answer" className={screen.card.text.length > 30 ? "caption--long" : ""}>
+              {screen.card.text}
+            </CaptionPill>
+          }
         />
       );
     case "weather":
