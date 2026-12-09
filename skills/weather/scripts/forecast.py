@@ -198,7 +198,9 @@ def run(params: dict) -> dict:
         wind = pick("wind_speed_10m_max")
         humidity = pick("relative_humidity_2m_mean")
 
-    summary = make_summary(word, rain, hi, lo)
+    # 口語摘要帶地點與氣溫：多件事一起回答時只唸摘要，要能回答「會不會冷」「哪裡比較熱」
+    advice = make_summary(word, rain, hi, lo).removeprefix(word)
+    summary = f"{name}{word} {round(lo)} 到 {round(hi)} 度，{advice}"
     card = {
         "kind": "weather",
         "location": name,
@@ -224,7 +226,7 @@ def run(params: dict) -> dict:
         facts.append(f"風速每小時 {card['wind_kmh']} 公里")
     if "humidity_pct" in card:
         facts.append(f"濕度 {card['humidity_pct']}%")
-    return {"content": "，".join(facts) + "。" + summary, "card": card}
+    return {"content": "，".join(facts) + "。" + word + advice, "card": card}
 
 
 def main() -> int:

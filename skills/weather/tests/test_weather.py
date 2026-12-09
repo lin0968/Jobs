@@ -19,7 +19,7 @@ def test_tomorrow_builtin_city(run_tool):
         "rain_pct": 10,
         "wind_kmh": 12,
         "humidity_pct": 65,
-        "summary": "明天天氣不錯，適合外出。",
+        "summary": "高雄明天 22 到 31 度，天氣不錯，適合外出。",
     }
     assert "最高 31 度" in run.result["content"]
 
@@ -32,7 +32,7 @@ def test_today_uses_current_conditions(run_tool):
     assert card["temp_c"] == 27
     assert card["condition"] == "小雨"
     assert card["icon"] == "rain"
-    assert card["summary"] == "今天很可能會下雨，出門記得帶傘。"
+    assert card["summary"] == "台北今天 21 到 29 度，很可能會下雨，出門記得帶傘。"
 
 
 def test_geocoded_city(run_tool):
