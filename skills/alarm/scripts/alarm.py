@@ -120,9 +120,16 @@ def caption_for(at: datetime) -> str:
 
 
 def describe(alarm: dict) -> str:
+    # 不放內部 id：模型會照抄給使用者看；取消改用時間／「剛剛那個」指定
     at = datetime.fromisoformat(alarm["at"])
-    text = f"{caption_for(at)} {at:%H:%M}（id={alarm['id']}）"
+    text = f"{caption_for(at)} {at:%H:%M}"
     return text + (f"：{alarm['label']}" if alarm.get("label") else "")
+
+
+def after_midnight_tomorrow(at: datetime) -> bool:
+    """凌晨（0～5 點）說「明天早上」：熬夜的人常常是指再過幾小時的「今天早上」，要講清楚日期。"""
+    current = now()
+    return current.hour < 5 and at.date() == current.date() + timedelta(days=1) and at.hour < 12
 
 
 # ---------- 工具 ----------
@@ -181,10 +188,17 @@ def alarm_set(params: dict) -> dict:
         alarms.append(alarm)
         save_alarms(alarms)
         note = ""
+    caption = caption_for(at)
+    if after_midnight_tomorrow(at):
+        caption = f"{at.month}月{at.day}日{period_word(at.hour)}"
+        note += (f"（現在是凌晨，鬧鐘設在 {at.month}月{at.day}日；請跟使用者說出日期，"
+                 f"如果他指的是今天 {now().month}月{now().day}日早上，可以請他再說一次）")
+    if alarm.get("label"):
+        caption += f"・{alarm['label']}"
     return {
         "content": f"已設定鬧鐘：{describe(alarm)}{note}",
         "card": {"kind": "quick_done", "title": "鬧鐘已設定", "value": f"{at:%H:%M}",
-                 "caption": caption_for(at), "icon": "alarm"},
+                 "caption": caption, "icon": "alarm"},
     }
 
 

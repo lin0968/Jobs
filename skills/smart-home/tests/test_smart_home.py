@@ -118,3 +118,15 @@ def test_all_rooms(run_tool):
     assert all(i["value"] == "關閉" for i in run.card["items"])
     status = run_tool(SKILL_DIR, "home_device_status", {"device": "燈"})
     assert "開啟" not in status.result["content"].split("：", 1)[1]
+
+
+def test_adjust_relative(run_tool):
+    run_tool(SKILL_DIR, "home_device_set", {"device": "燈", "room": "臥室", "value": 60})
+    dim = run_tool(SKILL_DIR, "home_device_set", {"device": "燈", "room": "臥室", "adjust": "down"})
+    assert dim.card["value"] == "40"
+    ac = run_tool(SKILL_DIR, "home_device_set", {"device": "冷氣", "room": "客廳", "value": 30})
+    assert ac.card["value"] == "30"
+    top = run_tool(SKILL_DIR, "home_device_set", {"device": "冷氣", "room": "客廳", "adjust": "up"})
+    assert top.result["ok"] is False and "最高" in top.result["error"]
+    cooler = run_tool(SKILL_DIR, "home_device_set", {"device": "冷氣", "room": "客廳", "adjust": "down"})
+    assert cooler.card["value"] == "29"

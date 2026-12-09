@@ -10,7 +10,7 @@ def test_set_tomorrow_returns_quick_done(run_tool, tmp_path):
     run = run_tool(SKILL_DIR, "alarm_set", {"time": "07:00", "day": "tomorrow", "label": "起床"}, env=NOW)
     assert run.result["ok"] is True
     assert run.card == {"kind": "quick_done", "title": "鬧鐘已設定", "value": "07:00",
-                        "caption": "明天早上", "icon": "alarm"}
+                        "caption": "明天早上・起床", "icon": "alarm"}
     store = json.loads((tmp_path / "data" / "alarms.json").read_text(encoding="utf-8"))
     assert store["version"] == 1
     assert store["alarms"][0]["at"] == "2026-12-10T07:00:00"
@@ -61,7 +61,7 @@ def test_list_and_cancel(run_tool, tmp_path):
 
     store = json.loads((tmp_path / "data" / "alarms.json").read_text(encoding="utf-8"))
     wake_id = next(a["id"] for a in store["alarms"] if a["label"] == "起床")
-    assert f"id={wake_id}" in listed.result["content"]
+    assert "id=" not in listed.result["content"]  # 內部 id 不給模型照抄
 
     cancelled = run_tool(SKILL_DIR, "alarm_cancel", {"id": wake_id}, env=NOW)
     assert cancelled.card == {"kind": "quick_done", "title": "鬧鐘已取消", "value": "07:00",
@@ -118,3 +118,17 @@ def test_cancel_card_shows_label(run_tool):
     run_tool(SKILL_DIR, "alarm_set", {"time": "06:30", "day": "tomorrow", "label": "起床"}, env=NOW)
     done = run_tool(SKILL_DIR, "alarm_cancel", {"time": "06:30"}, env=NOW)
     assert done.card["caption"] == "明天早上・起床"
+
+
+def test_set_card_shows_label(run_tool):
+    run = run_tool(SKILL_DIR, "alarm_set", {"in_minutes": 30, "label": "洗澡"}, env=NOW)
+    assert run.card["caption"] == "今天晚上・洗澡"
+
+
+def test_after_midnight_tomorrow_states_date(run_tool):
+    late = {"JOBS_NOW": "2026-12-10T01:20:00"}
+    run = run_tool(SKILL_DIR, "alarm_set", {"time": "06:45", "day": "tomorrow"}, env=late)
+    assert run.card["caption"] == "12月11日早上"
+    assert "12月10日" in run.result["content"]
+    today = run_tool(SKILL_DIR, "alarm_set", {"time": "06:45", "day": "today"}, env=late)
+    assert today.card["caption"] == "今天早上"

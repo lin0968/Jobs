@@ -194,11 +194,34 @@ def parse_changes(dev: dict, params: dict) -> dict:
         else:
             options = "、".join(f"{k}（{v}）" for k, v in modes.items()) or "無"
             raise ToolError(f"{device_label(dev)}不支援模式「{mode}」，可用：{options}")
-    if not changes:
-        raise ToolError("請至少指定 power、value 或 mode 其中一項")
+    adjust = params.get("adjust")
+    if adjust is not None and adjust not in ("up", "down"):
+        raise ToolError("adjust 只能是 up（調高／調亮）或 down（調低／調暗）")
+    if adjust and "value" in changes:
+        raise ToolError("value 和 adjust 只能擇一")
+    if adjust and not dev.get("value"):
+        raise ToolError(f"{device_label(dev)}沒有可調整的數值")
+    if not changes and not adjust:
+        raise ToolError("請至少指定 power、value、adjust 或 mode 其中一項")
     if "power" not in changes:
         changes["power"] = True  # 調整數值或模式＝開機
     return changes
+
+
+def adjusted_value(dev: dict, current: dict, direction: str) -> float:
+    """「調暗一點」「冷氣調低一點」：不必問百分比，依設備的 nudge（預設：範圍大的調 20%，否則一格）調一級。"""
+    spec = dev["value"]
+    lo, hi = spec.get("min", 0), spec.get("max", 100)
+    nudge = spec.get("nudge") or (20 if hi - lo >= 50 else spec.get("step", 1))
+    base = current.get("value")
+    if base is None:
+        base = (dev.get("default_state") or {}).get("value", lo if direction == "up" else hi)
+    value = base + nudge if direction == "up" else base - nudge
+    value = max(lo, min(hi, value))
+    if value == base:
+        edge = "最高" if direction == "up" else "最低"
+        raise ToolError(f"{device_label(dev)}的{spec.get('label', '數值')}已經是{edge}了")
+    return int(value) if float(value).is_integer() else value
 
 
 def home_device_set(params: dict) -> dict:
@@ -230,8 +253,12 @@ def set_all(registry: dict, query: str, params: dict) -> dict:
             unconfirmed.append(device_label(dev))
             value = "已送出（未確認）"
         items.append({"label": device_label(dev), "value": value})
-    body = (f"{'、'.join(unconfirmed)}沒有回報，無法確認是否成功。" if unconfirmed
-            else f"共 {len(devices)} 台，都已確認。")
+    if unconfirmed:
+        body = f"{'、'.join(unconfirmed)}沒有回報，無法確認是否成功。"
+    elif params.get("power") is False:
+        body = f"{len(devices)} 台都關好了。"
+    else:
+        body = f"{len(devices)} 台都設定好了。"
     return {"content": "\n".join(lines),
             "card": {"kind": "info", "title": f"全部的{query}", "body": body, "items": items}}
 
@@ -240,6 +267,8 @@ def set_one(registry: dict, store: StateStore, dev: dict, params: dict) -> tuple
     changes = parse_changes(dev, params)
     driver = get_driver(dev.get("driver", "mock"), registry, store)
     current = driver.read(dev) or store.get_pending(dev["id"]) or dict(dev.get("default_state") or {})
+    if params.get("adjust"):
+        changes["value"] = adjusted_value(dev, current, params["adjust"])
     desired = {**current, **changes}
     result = driver.apply(dev, desired)
     store.save()
