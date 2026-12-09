@@ -64,7 +64,7 @@ async fn start() -> Server {
         ..Default::default()
     };
     cfg.conversation.no_speaker_delay_ms = 200;
-    cfg.conversation.min_card_display_ms = 0;
+    cfg.conversation.keep_card_in_follow_up = false;
     cfg.conversation.follow_up_timeout_s = 1;
     cfg.resolve_paths(tmp.path());
     let mock = Arc::new(MockProvider::new());

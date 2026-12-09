@@ -74,32 +74,29 @@ pub struct ToolCallingLoop {
     /// 只在「這一步只有一個工具出卡片、而且沒有工具失敗」時才提早結束；
     /// 一句話做好幾件事或有部分失敗時，交回模型統整，避免只顯示其中一張卡而把失敗吞掉。
     pub stop_on_card: bool,
-    /// 「宣稱已完成」的字眼。這一輪沒有任何工具成功、模型卻說了這些字時，
-    /// 提醒模型一次改用工具；再犯就換成誠實的道歉，避免把沒做的事說成做好了。
+    /// 「宣稱已完成」的字眼：出現「已」＋這些動詞（例如「已調至」「已經關閉」），或下方的完成片語。
+    /// 這一輪沒有任何工具成功、模型卻這樣說時，提醒模型一次改用工具；再犯就換成誠實的道歉，
+    /// 避免把沒做的事說成做好了。
     pub claim_markers: Vec<String>,
 }
 
-/// 預設的宣稱字眼（繁中，含常見簡體）。
+/// 預設：接在「已」後面代表完成的動詞（繁中，含常見簡體）。
 pub const DEFAULT_CLAIM_MARKERS: &[&str] = &[
-    "已確認",
-    "已设定",
-    "已設定",
-    "已設好",
+    "調", "调", "設", "设", "開", "开", "關", "关", "打開", "取消", "送出", "確認", "确认", "切換",
+    "完成", "啟動", "啟用", "停止", "刪除", "新增", "記下", "幫你", "幫您", "為你", "為您", "替你",
+    "替您", "把",
+];
+
+/// 不靠「已」也代表完成的片語。
+const CLAIM_PHRASES: &[&str] = &[
     "設定完成",
     "設好了",
-    "已開啟",
-    "已打開",
-    "已關閉",
-    "已關掉",
-    "已关闭",
-    "已取消",
-    "已送出",
-    "已調整",
-    "已調到",
-    "已開好",
-    "已關好",
-    "已開了",
-    "已關了",
+    "調好了",
+    "開好了",
+    "關好了",
+    "幫你設定",
+    "幫您設定",
+    "為您設定",
 ];
 
 const CLAIM_NUDGE: &str = "（系統提醒）你剛才沒有呼叫任何工具，卻說事情已經完成。這是錯的：沒有呼叫工具就什麼都沒有發生。請現在呼叫對應的工具去做；如果沒有合適的工具或資訊不夠，就照實說做不到或反問使用者。";
@@ -123,7 +120,15 @@ impl ToolCallingLoop {
     fn claims_done(&self, text: &str) -> bool {
         // 「已經關閉了」也算「已關閉」
         let text = text.replace("已經", "已").replace("已经", "已");
-        self.claim_markers.iter().any(|m| text.contains(m.as_str()))
+        if CLAIM_PHRASES.iter().any(|p| text.contains(p)) {
+            return true;
+        }
+        text.match_indices('已').any(|(i, _)| {
+            let rest = &text[i + '已'.len_utf8()..];
+            self.claim_markers
+                .iter()
+                .any(|m| rest.starts_with(m.as_str()))
+        })
     }
 }
 
@@ -224,5 +229,32 @@ impl AgentLoop for ToolCallingLoop {
             }
         }
         Err(LoopError::MaxSteps(self.max_steps))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn detects_completion_claims() {
+        let l = ToolCallingLoop::default();
+        for t in [
+            "卧室燈光已調至 30% 亮度。",
+            "客廳電視音量已調至 100%",
+            "好，已經關閉了。",
+            "設備已確認：臥室燈 現在 關閉。",
+            "鬧鐘設好了",
+        ] {
+            assert!(l.claims_done(t), "{t}");
+        }
+        for t in [
+            "您要調到多少亮度呢？",
+            "目前還無法幫忙叫計程車。",
+            "我是 Ssun JOBS，有什麼可以幫忙的嗎？",
+            "要哪個房間的燈呢？",
+        ] {
+            assert!(!l.claims_done(t), "{t}");
+        }
     }
 }

@@ -343,32 +343,15 @@ impl Conversation {
 
     /// 進入 follow_up（開麥克風等追問）。
     ///
-    /// 從回覆進來、而卡片還沒顯示滿 `min_card_display` 時，卡片先留在畫面上（麥克風已經開著，
+    /// 從回覆進來時，卡片留在畫面上直到追問結束（麥克風已經開著，
     /// 使用者看著卡片就能接著說），時間到再收起來。
     fn go_follow_up(&self, st: &mut State) {
         st.utterance = None;
-        let min = self.inner.rt.conversation.min_card_display;
-        let remaining = match (st.phase, &st.card, st.card_shown_at) {
-            (Phase::Responding, Some(_), Some(t)) => min.checked_sub(t.elapsed()),
-            _ => None,
-        }
-        .filter(|d| !d.is_zero());
-        let card = remaining.and(st.card.clone());
+        let keep =
+            self.inner.rt.conversation.keep_card_in_follow_up && st.phase == Phase::Responding;
+        let card = if keep { st.card.clone() } else { None };
         let e = self.inner.transition(st, Phase::FollowUp, None, card);
         self.schedule(self.inner.rt.conversation.follow_up_timeout, e, Phase::Idle);
-        if let Some(after) = remaining {
-            let weak: Weak<Inner> = Arc::downgrade(&self.inner);
-            tokio::spawn(async move {
-                tokio::time::sleep(after).await;
-                let Some(inner) = weak.upgrade() else { return };
-                let mut st = inner.state.lock().unwrap_or_else(|e| e.into_inner());
-                // 只收卡片，不動 epoch（follow_up 的逾時計時器照常有效）
-                if st.epoch == e && st.phase == Phase::FollowUp && st.card.is_some() {
-                    st.card = None;
-                    inner.emit_ui(&st);
-                }
-            });
-        }
     }
 
     /// 在 `after` 之後，若 phase 沒有再變動，轉到 `target`（Idle 或 FollowUp）。
@@ -569,7 +552,11 @@ impl Conversation {
                     .await;
                     self.show_error(turn_id, "任務失敗", &f.error, input, f.retryable);
                 } else {
-                    let reply = outcome.text.unwrap_or_else(|| "好的。".into());
+                    let reply = outcome
+                        .text
+                        .map(|t| crate::llm::clean_speech(&t))
+                        .filter(|t| !t.is_empty())
+                        .unwrap_or_else(|| "好的。".into());
                     self.remember(&text, &reply);
                     self.log("assistant", json!({"text": reply})).await;
                     self.respond(turn_id, Card::Speech { text: reply }).await;

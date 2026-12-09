@@ -118,7 +118,7 @@ fn fast_config() -> ConversationConfig {
         confirm_timeout: Duration::from_millis(500),
         error_timeout: Duration::from_secs(5),
         no_speaker_delay: Duration::from_millis(100),
-        min_card_display: Duration::ZERO,
+        keep_card_in_follow_up: false,
         ..Default::default()
     }
 }
@@ -441,36 +441,31 @@ async fn tts_then_playback_done() {
 }
 
 #[tokio::test]
-async fn short_speech_keeps_card_for_min_display() {
+async fn follow_up_keeps_result_card() {
     let cfg = ConversationConfig {
-        min_card_display: Duration::from_millis(400),
-        follow_up_timeout: Duration::from_secs(3),
+        keep_card_in_follow_up: true,
+        follow_up_timeout: Duration::from_millis(400),
         ..fast_config()
     };
     let mut f = fixture_with(caps(true, true), cfg);
     f.mock.push_text("好");
     f.conv.user_text("嗨");
     wait_phase(&mut f.rx, Phase::Responding).await;
-    let start = std::time::Instant::now();
     let id = loop {
         if let ServerMessage::PlayAudio { utterance_id, .. } = next_msg(&mut f.rx).await {
             break utterance_id;
         }
     };
-    // 語音立刻播完：馬上進入 follow_up（可以接著說），但卡片留到最短顯示時間
+    // 語音播完：進入 follow_up（可以接著說），卡片一直留著，直到追問結束回到 idle
     f.conv.playback_done(&id);
     let ui = wait_phase(&mut f.rx, Phase::FollowUp).await;
     assert!(ui.conversation.card.is_some());
-    assert!(start.elapsed() < Duration::from_millis(350));
-    let cleared = loop {
+    let next = loop {
         if let ServerMessage::Ui { ui } = next_msg(&mut f.rx).await {
-            if ui.conversation.card.is_none() {
-                break ui;
-            }
+            break ui;
         }
     };
-    assert_eq!(cleared.conversation.phase, Phase::FollowUp);
-    assert!(start.elapsed() >= Duration::from_millis(350));
+    assert_eq!(next.conversation.phase, Phase::Idle);
 }
 
 #[tokio::test]

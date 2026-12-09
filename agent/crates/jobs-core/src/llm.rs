@@ -122,6 +122,54 @@ pub trait LlmProvider: Send + Sync {
     }
 }
 
+/// 把模型的文字整理成適合顯示與朗讀的一段話：
+/// 去掉 markdown 符號（`**`、`#`、條列記號、反引號）與內部 id（「（id=xxx）」），
+/// 多行合併成一段（條列項目之間用「；」）。
+pub fn clean_speech(text: &str) -> String {
+    let mut s = String::with_capacity(text.len());
+    let mut rest = text;
+    // 去掉（id=…）/(id=…)
+    while let Some(pos) = rest.find("id=") {
+        let before = &rest[..pos];
+        let open = before.rfind(['（', '(']);
+        let close_rel = rest[pos..].find(['）', ')']);
+        match (open, close_rel) {
+            (Some(o), Some(c)) if before[o..].chars().count() == 1 => {
+                s.push_str(&rest[..o]);
+                let end = pos + c;
+                let close_len = rest[end..].chars().next().map_or(0, char::len_utf8);
+                rest = &rest[end + close_len..];
+            }
+            _ => {
+                s.push_str(&rest[..pos + 3]);
+                rest = &rest[pos + 3..];
+            }
+        }
+    }
+    s.push_str(rest);
+    let s = s.replace("**", "").replace("__", "").replace('`', "");
+    let mut out = String::new();
+    for line in s.lines() {
+        let line = line.trim().trim_start_matches('#').trim();
+        let line = line
+            .strip_prefix("- ")
+            .or_else(|| line.strip_prefix("* "))
+            .or_else(|| line.strip_prefix("• "))
+            .unwrap_or(line)
+            .trim();
+        if line.is_empty() {
+            continue;
+        }
+        if let Some(last) = out.chars().last() {
+            if !"：:。！？!?，、；;".contains(last) {
+                out.push('；');
+            }
+        }
+        out.push_str(line);
+    }
+    out
+}
+
 /// 移除推理模型放在回答裡的 `<think>…</think>`。
 ///
 /// - 完整的區塊整段移除；
@@ -170,5 +218,32 @@ mod reasoning_tests {
         );
         assert_eq!(strip_reasoning("普通回答"), "普通回答");
         assert_eq!(strip_reasoning("<think>只有推理</think>"), "");
+    }
+}
+
+#[cfg(test)]
+mod clean_speech_tests {
+    use super::clean_speech;
+
+    #[test]
+    fn removes_ids_and_markdown() {
+        let t = "客廳電視已關閉。目前還有的鬧鐘：
+- 今天早上七點（id=397c6d3a）
+- 明天早上六點四十五分（id=96e7a85c）：起床";
+        assert_eq!(
+            clean_speech(t),
+            "客廳電視已關閉。目前還有的鬧鐘：今天早上七點；明天早上六點四十五分：起床"
+        );
+        assert_eq!(
+            clean_speech("**注意**：明天(id=ab)會下雨"),
+            "注意：明天會下雨"
+        );
+        assert_eq!(
+            clean_speech(
+                "燈：關閉
+冷氣：開著"
+            ),
+            "燈：關閉；冷氣：開著"
+        );
     }
 }

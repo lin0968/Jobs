@@ -81,7 +81,7 @@ model-server（Python，預設 127.0.0.1:8001）或任何 OpenAI 相容雲端服
 | `confirming` | UI-09 等待確認 | `confirm` |
 | `working` | UI-12A 簡易執行 / UI-12B 長時間執行 | `working` |
 | `error` | UI-10 任務失敗 | `error` |
-| `follow_up` | UI-11 我在這裡 | null；剛回答完、卡片還沒顯示滿 `min_card_display_ms` 時沿用上一張回覆卡（麥克風已開，可直接追問） |
+| `follow_up` | UI-11 我在這裡 | null；剛回答完進來時沿用上一張回覆卡（`keep_card_in_follow_up`，預設開；麥克風已開，可直接追問） |
 
 `presentation`：base 為 `standby`/`home` 時用 `expanded`；base 為 `app` 時用 `compact`（UI-13 浮動式對話），但 `confirming` 與 `info` 卡改用 `expanded`。
 
@@ -140,7 +140,7 @@ agent 只依賴上列 OpenAI 相容端點，因此可直接把 base_url 換成 D
 - error 卡：可重試的錯誤顯示 `[retry, cancel]`，否則只有 `[cancel]`；`error_timeout_s` 後自動關閉。
 - STT 結果為空時，靜默回到 `idle`。
 - 客戶端一直沒送 `playback_done` 時，`follow_up_timeout_s` 後由安全計時器切到 `follow_up`。
-- 回覆卡片至少顯示 `min_card_display_ms`（預設 10000）。語音播完就進入 `follow_up`（開麥克風），但卡片會留在 `follow_up` 快照裡直到時間到，之後才送出 `card: null` 的 `follow_up`。
+- 語音播完就進入 `follow_up`（開麥克風），回覆卡片留在 `follow_up` 快照裡直到追問結束（`keep_card_in_follow_up`，預設 true），使用者回來仍看得到結果。
 - web-ui：phase 與 card 不一致時以 card 為準；斷線時只顯示快取的 base 並加上離線標示，不顯示快取的對話層。
 
 ## 8. 典型流程

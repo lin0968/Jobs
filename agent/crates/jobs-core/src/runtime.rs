@@ -17,7 +17,8 @@ use crate::tools::{Tool, ToolRegistry};
 
 /// 預設系統提示。
 pub const DEFAULT_SYSTEM_PROMPT: &str = "你是 Ssun JOBS，一台住在使用者家中的 AI 機器人電腦。\
-請用繁體中文、口語、簡短地回答（通常一到兩句，適合朗讀）。\
+請用台灣繁體中文、口語、簡短地回答（通常一到兩句，適合朗讀），不要用條列、markdown 符號或內部代號。\
+閒聊、講笑話、猜謎、小知識可以直接回答，對小孩要親切。\
 需要切換畫面時使用 ui_navigate 工具。\
 絕對不要宣稱完成了任何沒有透過工具真正完成的事；工具失敗時如實說明。\
 天氣、設備狀態等事實一律重新呼叫工具取得，不可自己編造，也不要沿用先前的答案；工具查不到就照實說查不到。\
@@ -40,8 +41,8 @@ pub struct ConversationConfig {
     pub error_timeout: Duration,
     /// 沒有喇叭或 TTS 失敗時，回覆顯示多久後進入 follow_up。
     pub no_speaker_delay: Duration,
-    /// 回覆卡片最短顯示時間：TTS 很短或先播完時，仍保留卡片到這個時間才進入 follow_up。
-    pub min_card_display: Duration,
+    /// 進入 follow_up 時保留上一張回覆卡（麥克風開著，畫面仍顯示結果，直到追問結束或使用者再開口）。
+    pub keep_card_in_follow_up: bool,
     /// 保留在上下文中的歷史訊息數（user/assistant）。
     pub history_messages: usize,
     /// 是否產生 TTS。
@@ -58,7 +59,7 @@ impl Default for ConversationConfig {
             confirm_timeout: Duration::from_secs(30),
             error_timeout: Duration::from_secs(60),
             no_speaker_delay: Duration::from_millis(3000),
-            min_card_display: Duration::from_millis(10000),
+            keep_card_in_follow_up: true,
             history_messages: 20,
             tts_enabled: true,
             locale: "zh-TW".into(),

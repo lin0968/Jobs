@@ -123,7 +123,7 @@ pub struct ConversationSection {
     pub confirm_timeout_s: u64,
     pub error_timeout_s: u64,
     pub no_speaker_delay_ms: u64,
-    pub min_card_display_ms: u64,
+    pub keep_card_in_follow_up: bool,
     pub max_steps: usize,
     pub history_messages: usize,
 }
@@ -136,7 +136,7 @@ impl Default for ConversationSection {
             confirm_timeout_s: 30,
             error_timeout_s: 60,
             no_speaker_delay_ms: 3000,
-            min_card_display_ms: 10000,
+            keep_card_in_follow_up: true,
             max_steps: 8,
             history_messages: 20,
         }
@@ -260,7 +260,7 @@ impl Config {
             confirm_timeout: Duration::from_secs(c.confirm_timeout_s),
             error_timeout: Duration::from_secs(c.error_timeout_s),
             no_speaker_delay: Duration::from_millis(c.no_speaker_delay_ms),
-            min_card_display: Duration::from_millis(c.min_card_display_ms),
+            keep_card_in_follow_up: c.keep_card_in_follow_up,
             history_messages: c.history_messages,
             tts_enabled: self.speech.enabled,
             locale: self.locale.clone(),
