@@ -132,3 +132,13 @@ def test_after_midnight_tomorrow_states_date(run_tool):
     assert "12月10日" in run.result["content"]
     today = run_tool(SKILL_DIR, "alarm_set", {"time": "06:45", "day": "today"}, env=late)
     assert today.card["caption"] == "今天早上"
+
+
+def test_weekday_and_next_week(run_tool):
+    # NOW = 2026-12-09（週三）22:00
+    fri = run_tool(SKILL_DIR, "alarm_set", {"time": "08:00", "day": "fri"}, env=NOW)
+    assert fri.card["caption"] == "後天早上"
+    wed = run_tool(SKILL_DIR, "alarm_set", {"time": "07:00", "day": "wed"}, env=NOW)  # 今天已過 → 下週三
+    assert wed.card["caption"].startswith("12月16日")
+    nmon = run_tool(SKILL_DIR, "alarm_set", {"time": "08:00", "day": "next_mon"}, env=NOW)
+    assert nmon.card["caption"].startswith("12月14日")

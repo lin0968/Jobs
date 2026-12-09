@@ -1,7 +1,7 @@
 {
   "$schema": "../../schema/tool.schema.json",
   "name": "alarm_set",
-  "description": "設定一個鬧鐘。指定時刻用 time（24 小時制 HH:MM，例如「明天早上七點」→ time=07:00, day=tomorrow；「晚上七點半」→ 19:30）；「十分鐘後」「半小時後」這類相對時間改用 in_minutes（10、30），不要自己換算成時刻。",
+  "description": "設定一個單次鬧鐘。指定時刻用 time（24 小時制 HH:MM，例如「明天早上七點」→ time=07:00, day=tomorrow；「晚上七點半」→ 19:30）；「十分鐘後」「半小時後」這類相對時間改用 in_minutes（10、30），不要自己換算成時刻。「週五早上八點」→ day=fri；「下週一」→ day=next_mon。目前不支援重複鬧鐘：使用者說「每天」時，設最近一次，並明白告訴他目前只能設單次。",
   "parameters": {
     "type": "object",
     "properties": {
@@ -12,8 +12,8 @@
       },
       "day": {
         "type": "string",
-        "pattern": "^(today|tomorrow|[0-9]{4}-[0-9]{2}-[0-9]{2})$",
-        "description": "today、tomorrow 或日期 YYYY-MM-DD；省略時為下一次出現的該時間"
+        "pattern": "^(today|tomorrow|(next_)?(mon|tue|wed|thu|fri|sat|sun)|[0-9]{4}-[0-9]{2}-[0-9]{2})$",
+        "description": "today、tomorrow、星期（mon～sun＝最近的那天，next_mon～next_sun＝下週那天）或日期 YYYY-MM-DD；省略時為下一次出現的該時間"
       },
       "label": {
         "type": "string",

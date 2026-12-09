@@ -130,3 +130,11 @@ def test_adjust_relative(run_tool):
     assert top.result["ok"] is False and "最高" in top.result["error"]
     cooler = run_tool(SKILL_DIR, "home_device_set", {"device": "冷氣", "room": "客廳", "adjust": "down"})
     assert cooler.card["value"] == "29"
+
+
+def test_adjust_off_device_asks_first(run_tool):
+    run_tool(SKILL_DIR, "home_device_set", {"device": "電視", "power": False})
+    quieter = run_tool(SKILL_DIR, "home_device_set", {"device": "電視", "adjust": "down"})
+    assert quieter.result["ok"] is False and "要先打開嗎" in quieter.result["error"]
+    status = run_tool(SKILL_DIR, "home_device_status", {"device": "電視"})
+    assert "關閉" in status.result["content"]

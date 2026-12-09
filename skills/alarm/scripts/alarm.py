@@ -134,6 +134,9 @@ def after_midnight_tomorrow(at: datetime) -> bool:
 
 # ---------- 工具 ----------
 
+DAY_CODES = ["mon", "tue", "wed", "thu", "fri", "sat", "sun"]
+
+
 def resolve_at(time_str: str, day: str | None) -> datetime:
     m = TIME_RE.match(time_str.strip())
     if not m:
@@ -148,13 +151,24 @@ def resolve_at(time_str: str, day: str | None) -> datetime:
         target = today
     elif day == "tomorrow":
         target = today + timedelta(days=1)
+    elif day.removeprefix("next_") in DAY_CODES:
+        # 「週一」→ 最近的週一（今天是週一且時間還沒到就是今天）；「下週一」→ 下一週的週一
+        wd = DAY_CODES.index(day.removeprefix("next_"))
+        if day.startswith("next_"):
+            monday_next_week = today + timedelta(days=7 - today.weekday())
+            target = monday_next_week + timedelta(days=wd)
+        else:
+            target = today + timedelta(days=(wd - today.weekday()) % 7)
+            candidate = datetime.combine(target, datetime.min.time()).replace(hour=hour, minute=minute)
+            if candidate <= current:
+                target += timedelta(days=7)
     elif DATE_RE.match(day):
         try:
             target = date.fromisoformat(day)
         except ValueError as e:
             raise ToolError(f"日期不存在：{day}") from e
     else:
-        raise ToolError("day 必須是 today、tomorrow 或 YYYY-MM-DD")
+        raise ToolError("day 必須是 today、tomorrow、mon～sun、next_mon～next_sun 或 YYYY-MM-DD")
     at = datetime.combine(target, datetime.min.time()).replace(hour=hour, minute=minute)
     if at <= current:
         raise ToolError(f"{day_word(target, today)} {hour:02d}:{minute:02d} 已經過了，請改設其他時間")

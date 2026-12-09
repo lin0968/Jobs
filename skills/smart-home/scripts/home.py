@@ -268,6 +268,9 @@ def set_one(registry: dict, store: StateStore, dev: dict, params: dict) -> tuple
     driver = get_driver(dev.get("driver", "mock"), registry, store)
     current = driver.read(dev) or store.get_pending(dev["id"]) or dict(dev.get("default_state") or {})
     if params.get("adjust"):
+        # 「小聲一點」不代表要開機：關著的設備先問，不要自己打開
+        if not current.get("power") and params.get("power") is not True:
+            raise ToolError(f"{device_label(dev)}現在是關著的，要先打開嗎？")
         changes["value"] = adjusted_value(dev, current, params["adjust"])
     desired = {**current, **changes}
     result = driver.apply(dev, desired)
