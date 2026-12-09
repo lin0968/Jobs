@@ -1,7 +1,7 @@
 {
   "$schema": "../../schema/tool.schema.json",
   "name": "alarm_cancel_all",
-  "description": "刪掉全部鬧鐘。使用者說「全部刪掉／清空鬧鐘」時用這個，不要一個一個 alarm_cancel。執行前會先請使用者確認。",
+  "description": "刪掉全部鬧鐘。使用者說「全部刪掉／清空鬧鐘」時用這個，不要一個一個 alarm_cancel。執行前工具會自己跳出確認卡，所以不要先口頭問「要刪嗎」，直接呼叫。",
   "parameters": {
     "type": "object",
     "properties": {}
