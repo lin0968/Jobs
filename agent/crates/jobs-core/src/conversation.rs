@@ -994,6 +994,7 @@ fn correction_note(text: &str) -> Option<String> {
         "改成",
         "說錯",
         "啊不是",
+        "阿不",
         "喔不是",
         "應該是",
     ];
