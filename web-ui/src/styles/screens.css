@@ -1468,3 +1468,20 @@
   line-height: 1.45;
   font-weight: 800;
 }
+/* 展開的長回答：字縮小、編號清單一項一行，才看得完 */
+.caption--open {
+  font-size: calc(5 * var(--u));
+}
+.caption--open .caption__text {
+  white-space: pre-line;
+  text-align: start;
+  line-height: 1.5;
+}
+.stage:has(.kb-sheet) .caption-toggle__hint {
+  display: none;
+}
+@container root (orientation: portrait) {
+  .caption--open {
+    font-size: calc(6 * var(--u));
+  }
+}

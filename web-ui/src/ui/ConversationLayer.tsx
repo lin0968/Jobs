@@ -67,7 +67,7 @@ function AnswerCaption({ text }: { text: string }) {
       onKeyDown={(e) => (e.key === "Enter" || e.key === " ") && setOpen((o) => !o)}
     >
       <CaptionPill tone="answer" className={cls}>
-        {text}
+        {open ? text.replace(/；(?=\d+[.、])/g, "\n") : text}
       </CaptionPill>
       {text.length > 60 && <div className="caption-toggle__hint">{open ? "點一下收合" : "點一下看全文"}</div>}
     </div>
