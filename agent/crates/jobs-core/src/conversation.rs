@@ -513,9 +513,14 @@ impl Conversation {
             }
             if !st.actions.is_empty() {
                 let list = st.actions.iter().cloned().collect::<Vec<_>>().join("；");
-                messages.push(ChatMessage::system(format!(
-                    "這段對話裡你已經完成的操作（被問「剛剛做了什麼」時照這份回答，不要多也不要少）：{list}"
-                )));
+                // 併進第一則系統訊息，不另外多一則（訊息結構保持 system → 記憶 → user）
+                if let Some(sys) = messages[0].content.as_mut() {
+                    sys.push_str(&format!(
+                        "
+
+這段對話裡你已經完成的操作（被問「剛剛做了什麼」時照這份回答，不要多也不要少）：{list}"
+                    ));
+                }
             }
             messages.extend(st.history.iter().flatten().cloned());
         }
