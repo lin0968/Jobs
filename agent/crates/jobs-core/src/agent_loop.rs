@@ -156,10 +156,11 @@ impl Default for ToolCallingLoop {
 
 impl ToolCallingLoop {
     fn claims_done(&self, text: &str, check_facts: bool) -> bool {
-        // 「已經關閉了」也算「已關閉」；問句（以「？」結尾的部分）不算宣稱
+        // 「已經關閉了」也算「已關閉」；問句（以「？」結尾的子句）不算宣稱。
+        // 以逗號切成子句：「已經關掉客廳的燈了，您要開哪個房間的燈呢？」前半仍是宣稱
         let text = text.replace("已經", "已").replace("已经", "已");
         let text: String = text
-            .split_inclusive(['。', '！', '!', '；', '\n', '？', '?'])
+            .split_inclusive(['。', '！', '!', '；', '\n', '？', '?', '，', ','])
             .filter(|s| !s.trim_end().ends_with(['？', '?']))
             .collect();
         if check_facts && FACT_MARKERS.iter().any(|p| text.contains(p)) {
@@ -330,6 +331,7 @@ mod tests {
         let l = ToolCallingLoop::default();
         for t in [
             "卧室燈光已調至 30% 亮度。",
+            "已經關掉客廳的燈了，您要開哪個房間的燈呢？",
             "客廳電視音量已調至 100%",
             "好，已經關閉了。",
             "設備已確認：臥室燈 現在 關閉。",

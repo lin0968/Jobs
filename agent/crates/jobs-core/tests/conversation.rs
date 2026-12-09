@@ -213,8 +213,13 @@ fn presentation_rules() {
         Presentation::Hidden
     );
     assert_eq!(
-        presentation_for(&Base::Home, Phase::Listening, None),
+        presentation_for(&Base::Standby, Phase::Listening, None),
         Presentation::Expanded
+    );
+    // 主畫面用浮動小卡，方塊才不會被蓋住
+    assert_eq!(
+        presentation_for(&Base::Home, Phase::FollowUp, None),
+        Presentation::Compact
     );
     assert_eq!(
         presentation_for(&app, Phase::Listening, None),

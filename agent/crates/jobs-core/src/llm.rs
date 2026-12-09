@@ -127,6 +127,8 @@ pub trait LlmProvider: Send + Sync {
 /// 多行合併成一段（條列項目之間用「；」）。
 /// 小模型常混進簡體字；顯示與朗讀前換成台灣繁體（只收常見字，避免誤轉）。
 const SIMPLIFIED: &[(char, char)] = &[
+    ('随', '隨'),
+    ('诉', '訴'),
     ('爷', '爺'),
     ('镜', '鏡'),
     ('头', '頭'),
@@ -308,6 +310,11 @@ pub fn clean_speech(text: &str) -> String {
     }
     s.push_str(rest);
     let s = to_traditional(&s.replace("**", "").replace("__", "").replace('`', ""));
+    // 表情符號：語音念不出來、畫面字型也不一致
+    let s: String = s
+        .chars()
+        .filter(|c| !matches!(*c as u32, 0x1F000..=0x1FAFF | 0x2600..=0x27BF | 0xFE0F))
+        .collect();
     let mut out = String::new();
     for line in s.lines() {
         let line = line.trim().trim_start_matches('#').trim();
@@ -405,5 +412,18 @@ mod clean_speech_tests {
             ),
             "燈：關閉；冷氣：開著"
         );
+    }
+
+    #[test]
+    fn simplified_terms_and_emoji() {
+        assert_eq!(
+            clean_speech("我不會開啟镜头，尊重您的隐私。"),
+            "我不會開啟鏡頭，尊重您的隱私。"
+        );
+        assert_eq!(
+            clean_speech("我只在你說話時才會響應"),
+            "我只在你說話時才會回應"
+        );
+        assert_eq!(clean_speech("随時可以再告诉我。😊"), "隨時可以再告訴我。");
     }
 }

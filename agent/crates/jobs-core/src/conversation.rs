@@ -42,8 +42,9 @@ pub fn presentation_for(base: &Base, phase: Phase, card: Option<&Card>) -> Prese
         return Presentation::Hidden;
     }
     match base {
-        Base::Standby | Base::Home => Presentation::Expanded,
-        Base::App { .. } => {
+        Base::Standby => Presentation::Expanded,
+        // 主畫面和應用程式頁一樣用浮動小卡：換到主畫面後要看得到方塊（曾被展開的對話層蓋住約一分鐘）
+        Base::Home | Base::App { .. } => {
             if phase == Phase::Confirming || matches!(card, Some(Card::Info { .. })) {
                 Presentation::Expanded
             } else {
@@ -545,7 +546,7 @@ impl Conversation {
                     sys.push_str(&format!(
                         "
 
-這段對話裡你已經完成的操作（被問「剛剛做了什麼」時照這份回答，不要多也不要少）：{list}"
+這段對話裡你已經完成的操作（只用來回答「剛剛做了什麼」，照這份說、不要多也不要少；新的要求一律要呼叫工具才算做了）：{list}"
                     ));
                 }
             }

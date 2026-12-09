@@ -83,7 +83,7 @@ model-server（Python，預設 127.0.0.1:8001）或任何 OpenAI 相容雲端服
 | `error` | UI-10 任務失敗 | `error` |
 | `follow_up` | UI-11 我在這裡 | null；剛回答完進來時沿用上一張回覆卡（`keep_card_in_follow_up`，預設開；麥克風已開，可直接追問） |
 
-`presentation`：base 為 `standby`/`home` 時用 `expanded`；base 為 `app` 時用 `compact`（UI-13 浮動式對話），但 `confirming` 與 `info` 卡改用 `expanded`。
+`presentation`：base 為 `standby` 時用 `expanded`；base 為 `home`／`app` 時用 `compact`（UI-13 浮動式對話，主畫面的方塊才不會被蓋住），但 `confirming` 與 `info` 卡改用 `expanded`。
 
 ### Card（以 `kind` 區分）
 
