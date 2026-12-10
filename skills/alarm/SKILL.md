@@ -16,6 +16,7 @@ tags: [productivity, time]
 - 查詢：「我設了哪些鬧鐘」。
 - 相對時間：「十分鐘後」「半小時後叫我」→ `alarm_set(in_minutes=10)`，不要自己換算成時刻。
 - 修改剛剛那個：「改成二十分鐘後」「延後到八點」→ `alarm_set(..., replace="latest")`，會取代最近設定的鬧鐘（沿用原本名稱），不會多出一個。
+- 一次取消好幾個：「明天那些不要了」「兩個都刪」→ `alarm_cancel(day=..., all_matching=true)`；同時間有好幾個時可用 `label` 選。
 - 全部刪掉：`alarm_cancel_all`（工具設定 confirm，會先跳確認卡）。
 - 取消：直接呼叫 `alarm_cancel`，不必先列出。「取消明天六點半那個」→ `time=06:30, day=tomorrow`；「取消剛剛那個」→ `latest=true`；只有一個鬧鐘時可以不給參數。符合的不只一個時，工具會回報，再問使用者要哪一個。
 
