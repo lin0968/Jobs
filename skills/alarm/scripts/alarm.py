@@ -181,6 +181,8 @@ def alarm_set(params: dict) -> dict:
     # 模型常把時間當名稱（「早上7點」），卡片就變成「明天早上・早上7點 07:00」
     if label and re.fullmatch(r"(今天|明天|後天)?(凌晨|早上|上午|中午|下午|晚上|半夜)?\s*[0-9０-９一二三四五六七八九十兩]+\s*(點|:|：)?\s*([0-9０-９一二三四五六七八九十]+分?|半|整)?", label):
         label = None
+    if label and re.fullmatch(r"(今天|明天|後天)?(凌晨|早上|上午|中午|下午|晚上|半夜)?", label):
+        label = None
     in_minutes = params.get("in_minutes")
     if in_minutes is not None:
         # 「十分鐘後」：由工具依現在時間換算，不讓模型自己算
@@ -266,8 +268,6 @@ def _day_filter(hits: list[dict], day, current: datetime) -> list[dict]:
 
 def find_cancel_targets(alarms: list[dict], params: dict) -> list[dict]:
     """all_matching=true：取消符合時間／日期的全部（「明天那些不要了」「兩個都刪」）。"""
-    if not params.get("all_matching"):
-        return [find_cancel_target(alarms, params)]
     current = now()
     hits = sorted((a for a in alarms if datetime.fromisoformat(a["at"]) > current), key=lambda a: a["at"])
     time_str = params.get("time")
@@ -335,7 +335,17 @@ def find_cancel_target(alarms: list[dict], params: dict) -> dict:
 
 def alarm_cancel(params: dict) -> dict:
     alarms = load_alarms()
-    targets = find_cancel_targets(alarms, params)
+    targets = [find_cancel_target(alarms, params)]
+    return _cancel(alarms, targets)
+
+
+def alarm_cancel_matching(params: dict) -> dict:
+    """一次取消好幾個（工具設定 confirm，使用者已在確認卡同意）。"""
+    alarms = load_alarms()
+    return _cancel(alarms, find_cancel_targets(alarms, params))
+
+
+def _cancel(alarms: list[dict], targets: list[dict]) -> dict:
     for t in targets:
         alarms.remove(t)
     save_alarms(alarms)
@@ -344,7 +354,9 @@ def alarm_cancel(params: dict) -> dict:
         return {
             "content": f"已取消 {len(targets)} 個鬧鐘：{names}",
             "card": {"kind": "quick_done", "title": "鬧鐘已取消", "value": f"{len(targets)} 個",
-                     "caption": "、".join(datetime.fromisoformat(t["at"]).strftime("%H:%M") for t in targets),
+                     # 寫出名稱，看得出刪的是哪幾個
+                     "caption": "、".join(datetime.fromisoformat(t["at"]).strftime("%H:%M")
+                                         + (f" {t['label']}" if t.get("label") else "") for t in targets),
                      "icon": "check"},
         }
     target = targets[0]
@@ -372,7 +384,8 @@ def alarm_cancel_all(_params: dict) -> dict:
     }
 
 
-COMMANDS = {"set": alarm_set, "list": alarm_list, "cancel": alarm_cancel, "cancel_all": alarm_cancel_all}
+COMMANDS = {"set": alarm_set, "list": alarm_list, "cancel": alarm_cancel, "cancel_all": alarm_cancel_all,
+            "cancel_matching": alarm_cancel_matching}
 
 
 def main() -> int:
@@ -381,7 +394,7 @@ def main() -> int:
     try:
         command = sys.argv[1] if len(sys.argv) > 1 else ""
         if command not in COMMANDS:
-            raise ToolError(f"未知的子指令「{command}」（應為 set / list / cancel / cancel_all）")
+            raise ToolError(f"未知的子指令「{command}」（應為 set / list / cancel / cancel_all / cancel_matching）")
         emit({"type": "result", "ok": True, **COMMANDS[command](read_params())})
     except ToolError as e:
         emit({"type": "result", "ok": False, "error": str(e), "retryable": e.retryable})

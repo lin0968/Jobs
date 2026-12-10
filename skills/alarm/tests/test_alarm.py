@@ -174,5 +174,10 @@ def test_same_time_ambiguity_and_all_matching(run_tool):
     one = run_tool(SKILL_DIR, "alarm_cancel", {"time": "07:30", "day": "tomorrow", "label": "運動"})
     assert "運動" in one.card["caption"]
     run_tool(SKILL_DIR, "alarm_set", {"time": "06:30", "day": "tomorrow"})
-    both = run_tool(SKILL_DIR, "alarm_cancel", {"day": "tomorrow", "all_matching": True})
+    both = run_tool(SKILL_DIR, "alarm_cancel_matching", {"day": "tomorrow"})
     assert both.card["value"] == "2 個"
+
+
+def test_date_only_label_is_dropped(run_tool):
+    run = run_tool(SKILL_DIR, "alarm_set", {"time": "09:00", "day": "tomorrow", "label": "明天早上"})
+    assert run.card["caption"] == "明天早上"

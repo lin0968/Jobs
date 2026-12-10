@@ -1,7 +1,7 @@
 {
   "$schema": "../../schema/tool.schema.json",
   "name": "alarm_cancel",
-  "description": "取消一個鬧鐘。使用者說時間（「取消明天六點半那個」）就給 time（和 day）；說「剛剛那個」就給 latest=true；只有一個鬧鐘時可以都不給。不必先列出鬧鐘。「明天那些都不要了」「兩個都刪」→ all_matching=true（加 day 或 time）；要刪掉全部時改用 alarm_cancel_all（會先確認）。",
+  "description": "取消一個鬧鐘。使用者說時間（「取消明天六點半那個」）就給 time（和 day）；說「剛剛那個」就給 latest=true；只有一個鬧鐘時可以都不給。不必先列出鬧鐘。一次只取消一個；同時間有好幾個又沒說名稱時，工具會列出名稱，要先問使用者，不可以自己改成一起刪。使用者明說「兩個都刪／明天的全部」才用 alarm_cancel_matching；要刪掉全部時改用 alarm_cancel_all（會先確認）。",
   "parameters": {
     "type": "object",
     "properties": {
@@ -22,10 +22,6 @@
       "id": {
         "type": "string",
         "description": "可選：鬧鐘 id（alarm_list 的內容裡有）"
-      },
-      "all_matching": {
-        "type": "boolean",
-        "description": "true＝取消符合 time／day 的全部鬧鐘（例如明天的全部、07:30 的兩個都刪）"
       },
       "label": {
         "type": "string",

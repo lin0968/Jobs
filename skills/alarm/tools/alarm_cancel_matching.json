@@ -1,0 +1,31 @@
+{
+  "$schema": "../../schema/tool.schema.json",
+  "name": "alarm_cancel_matching",
+  "description": "一次取消符合時間或日期的好幾個鬧鐘。只有使用者明說「兩個都刪」「明天的全部不要了」時才用；只說「那個」「一個」時用 alarm_cancel。執行前工具會跳確認卡，不用先口頭問。",
+  "parameters": {
+    "type": "object",
+    "properties": {
+      "time": {
+        "type": "string",
+        "pattern": "^([01]?[0-9]|2[0-3]):[0-5][0-9]$",
+        "description": "可選：24 小時制 HH:MM"
+      },
+      "day": {
+        "type": "string",
+        "pattern": "^(today|tomorrow|[0-9]{4}-[0-9]{2}-[0-9]{2})$",
+        "description": "可選：today、tomorrow 或 YYYY-MM-DD"
+      }
+    }
+  },
+  "exec": {
+    "runtime": "python",
+    "entry": "scripts/alarm.py",
+    "args": [
+      "cancel_matching"
+    ],
+    "timeout_ms": 10000
+  },
+  "confirm": true,
+  "confirm_template": "確定要一起取消符合的鬧鐘嗎？",
+  "long_running": false
+}
