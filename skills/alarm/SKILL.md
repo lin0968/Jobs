@@ -16,6 +16,7 @@ tags: [productivity, time]
 - 查詢：「我設了哪些鬧鐘」。
 - 相對時間：「十分鐘後」「半小時後叫我」→ `alarm_set(in_minutes=10)`，不要自己換算成時刻。
 - 延後／提早：「再延後十分鐘」→ `alarm_set(shift_minutes=10)`；指定哪一個用 `target_time`／`target_day`／`target_label`（「吃藥那個延後十分鐘」→ `target_label=吃藥`）。絕對不要用 `alarm_cancel` 延後。
+- 「再提醒一次」「開會前十分鐘也提醒」「另外加一個」是**新增**一個鬧鐘（用 `time` 或算好的時間，不帶 `replace`、不用 `shift_minutes`），原本的要留著；只有「延後／提早／改成」才是修改。
 - 修改剛剛那個：「改成二十分鐘後」「延後到八點」→ `alarm_set(..., replace="latest")`，會取代最近設定的鬧鐘（沿用原本名稱），不會多出一個。
 - 一次取消好幾個：「明天那些不要了」「兩個都刪」→ `alarm_cancel_matching(label=... 或 day=...)`（一次呼叫、會跳確認卡；「嚇媽」符合嚇媽1～6）；只說「那個／一個」時用 `alarm_cancel`，同時間有好幾個時用 `label` 選或先問使用者，不可以自己一起刪。
 - 全部刪掉：`alarm_cancel_all`（工具設定 confirm，會先跳確認卡）。

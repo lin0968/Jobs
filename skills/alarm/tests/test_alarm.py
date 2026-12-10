@@ -236,3 +236,9 @@ def test_day_after_tomorrow(run_tool):
 def test_three_days_later(run_tool):
     run = run_tool(SKILL_DIR, "alarm_set", {"time": "08:00", "day": "in_3_days"})
     assert run.card["caption"].startswith("大後天")
+
+
+def test_cancel_matching_wrong_day_lists_others(run_tool):
+    run_tool(SKILL_DIR, "alarm_set", {"time": "10:30", "day": "tomorrow", "label": "開會"})
+    run = run_tool(SKILL_DIR, "alarm_cancel_matching", {"label": "開會", "day": "in_5_days"})
+    assert "其他天有" in run.result["error"] and "開會" in run.result["error"]

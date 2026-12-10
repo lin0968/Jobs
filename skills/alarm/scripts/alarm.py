@@ -335,8 +335,13 @@ def find_cancel_targets(alarms: list[dict], params: dict) -> list[dict]:
         hits = [a for a in hits if label in (a.get("label") or "")]
     if not (params.get("time") or params.get("day") or label):
         raise ToolError("要一次取消好幾個時，請說出名稱、哪一天或幾點的；全部刪掉請用 alarm_cancel_all")
+    before_day = hits
     hits = _day_filter(hits, params.get("day"), current)
     if not hits:
+        if before_day:
+            # 「今天設的開會」常被填成 day=today，其實鬧鐘在明天：說出有哪些，不要讓人以為不存在
+            names = "、".join(_spoken(a) + (f"：{a['label']}" if a.get("label") else "") for a in before_day[:5])
+            raise ToolError(f"那一天沒有符合的鬧鐘，但其他天有：{names}。日期是指鬧鐘響的那天；要刪這些的話再說一次")
         raise ToolError("沒有符合的鬧鐘")
     return hits
 
