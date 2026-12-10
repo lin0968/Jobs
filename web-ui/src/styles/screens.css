@@ -1517,3 +1517,14 @@
 .stage:has(.kb-sheet) .convo--expanded .layout__hero > .card {
   zoom: 0.85;
 }
+/* 清單卡（家電狀態、鬧鐘、多件事）：項目多時原本用 0.85em（相對於 16px，只剩 13px）→ 改用 --u，隔一公尺也讀得到 */
+.info__items:has(> :nth-child(7)) {
+  font-size: calc(3.2 * var(--u));
+}
+.info__items:has(> :nth-child(13)) {
+  font-size: calc(2.6 * var(--u));
+  row-gap: calc(0.8 * var(--u));
+}
+.info__items:has(> :nth-child(13)) .info__item {
+  padding-block: calc(0.6 * var(--u));
+}
