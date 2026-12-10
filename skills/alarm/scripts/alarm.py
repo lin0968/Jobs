@@ -277,8 +277,12 @@ def find_cancel_targets(alarms: list[dict], params: dict) -> list[dict]:
             raise ToolError("請說出要取消的鬧鐘時間，例如早上六點半")
         hhmm = f"{int(m.group(1)):02d}:{int(m.group(2)):02d}"
         hits = [a for a in hits if datetime.fromisoformat(a["at"]).strftime("%H:%M") == hhmm]
-    elif not params.get("day"):
-        raise ToolError("要一次取消好幾個時，請說出是哪一天或幾點的；全部刪掉請用 alarm_cancel_all")
+    label = params.get("label")
+    label = label.strip() if isinstance(label, str) else ""
+    if label:
+        hits = [a for a in hits if label in (a.get("label") or "")]
+    if not (params.get("time") or params.get("day") or label):
+        raise ToolError("要一次取消好幾個時，請說出名稱、哪一天或幾點的；全部刪掉請用 alarm_cancel_all")
     hits = _day_filter(hits, params.get("day"), current)
     if not hits:
         raise ToolError("沒有符合的鬧鐘")

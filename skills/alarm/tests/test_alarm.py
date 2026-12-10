@@ -181,3 +181,13 @@ def test_same_time_ambiguity_and_all_matching(run_tool):
 def test_date_only_label_is_dropped(run_tool):
     run = run_tool(SKILL_DIR, "alarm_set", {"time": "09:00", "day": "tomorrow", "label": "明天早上"})
     assert run.card["caption"] == "明天早上"
+
+
+def test_cancel_matching_by_label(run_tool):
+    for i in range(1, 4):
+        run_tool(SKILL_DIR, "alarm_set", {"time": f"03:0{i}", "day": "tomorrow", "label": f"嚇媽{i}"})
+    run_tool(SKILL_DIR, "alarm_set", {"time": "03:00", "day": "tomorrow"})
+    run = run_tool(SKILL_DIR, "alarm_cancel_matching", {"label": "嚇媽"})
+    assert run.card["value"] == "3 個"
+    assert "嚇媽2" in run.card["caption"]
+    assert run_tool(SKILL_DIR, "alarm_list", {}).card["body"] == "共有 1 個鬧鐘"
