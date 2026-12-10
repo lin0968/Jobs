@@ -137,7 +137,7 @@ def test_after_midnight_tomorrow_states_date(run_tool):
 def test_weekday_and_next_week(run_tool):
     # NOW = 2026-12-09（週三）22:00
     fri = run_tool(SKILL_DIR, "alarm_set", {"time": "08:00", "day": "fri"}, env=NOW)
-    assert fri.card["caption"] == "後天早上"
+    assert fri.card["caption"] .startswith("後天（") and fri.card["caption"].endswith("早上")
     wed = run_tool(SKILL_DIR, "alarm_set", {"time": "07:00", "day": "wed"}, env=NOW)  # 今天已過 → 下週三
     assert wed.card["caption"].startswith("12月16日")
     nmon = run_tool(SKILL_DIR, "alarm_set", {"time": "08:00", "day": "next_mon"}, env=NOW)
@@ -242,3 +242,13 @@ def test_cancel_matching_wrong_day_lists_others(run_tool):
     run_tool(SKILL_DIR, "alarm_set", {"time": "10:30", "day": "tomorrow", "label": "開會"})
     run = run_tool(SKILL_DIR, "alarm_cancel_matching", {"label": "開會", "day": "in_5_days"})
     assert "其他天有" in run.result["error"] and "開會" in run.result["error"]
+
+
+def test_replace_latest_with_label_keeps_other_alarms(run_tool):
+    run_tool(SKILL_DIR, "alarm_set", {"time": "08:00", "day": "tomorrow", "label": "吃藥"})
+    run_tool(SKILL_DIR, "alarm_set", {"time": "14:00", "day": "day_after_tomorrow", "label": "看醫生"})
+    run = run_tool(SKILL_DIR, "alarm_set", {"time": "09:00", "day": "tomorrow", "label": "吃藥", "replace": "latest"})
+    assert "08:00" in run.result["content"]
+    listing = run_tool(SKILL_DIR, "alarm_list", {})
+    assert "看醫生" in listing.result["content"]
+    assert "08:00" not in listing.result["content"]

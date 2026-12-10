@@ -113,7 +113,7 @@ def day_word(d: date, today: date) -> str:
     if delta == 1:
         return "明天"
     if delta == 2:
-        return "後天"
+        return f"後天（{d.month}月{d.day}日）"
     if delta == 3:
         return f"大後天（{d.month}月{d.day}日）"
     return f"{d.month}月{d.day}日（週{WEEKDAYS[d.weekday()]}）"
@@ -251,6 +251,13 @@ def alarm_set(params: dict) -> dict:
     elif replace == "latest" and alarms:
         # 「改成二十分鐘後」：取代最近設定的那個，不要多出一個
         replaced = max(alarms, key=lambda a: a.get("created_at", ""))
+        # 「吃藥那個改成九點」：有給名稱、最近設的那個又不是它時，改的是那個名稱的鬧鐘，
+        # 不可以把最近設的「拿藥」蓋掉（第 30 輪：看醫生、拿藥的提醒因此消失）
+        if label and label not in (replaced.get("label") or ""):
+            same_name = [a for a in alarms if label in (a.get("label") or "")
+                         and datetime.fromisoformat(a["at"]) > now()]
+            if same_name:
+                replaced = max(same_name, key=lambda a: a.get("created_at", ""))
         alarms.remove(replaced)
         if label is None:
             label = replaced.get("label")
