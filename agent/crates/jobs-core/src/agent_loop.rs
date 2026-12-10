@@ -334,9 +334,18 @@ impl AgentLoop for ToolCallingLoop {
                                     if *confirmed { "" } else { "（未確認）" }
                                 ),
                             }),
-                            Card::QuickDone { title, value, .. } => step_items.push(InfoItem {
+                            // 兩個鬧鐘都寫「鬧鐘已設定 09:00」分不出來：附上卡片的說明（「明天早上・倒垃圾」）
+                            Card::QuickDone {
+                                title,
+                                value,
+                                caption,
+                                ..
+                            } => step_items.push(InfoItem {
                                 label: title.clone(),
-                                value: value.clone(),
+                                value: match caption.as_deref().filter(|c| !c.is_empty()) {
+                                    Some(c) => format!("{value}（{c}）"),
+                                    None => value.clone(),
+                                },
                             }),
                             _ => {}
                         }

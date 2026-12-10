@@ -393,7 +393,7 @@ impl Conversation {
                         .transition(&mut st, Phase::Responding, None, Some(card));
                     drop(st);
                     conv.schedule(
-                        conv.inner.rt.conversation.no_speaker_delay * 2,
+                        conv.inner.rt.conversation.no_speaker_delay * 5, // 停久一點，只看畫面的人才讀得完
                         e,
                         Phase::Idle,
                     );

@@ -784,6 +784,6 @@ async fn tap_then_silence_explains_on_screen() {
         panic!("預期文字說明");
     };
     assert!(text.contains("沒有聽到聲音"), "{text}");
-    tokio::time::sleep(Duration::from_secs(3)).await;
+    tokio::time::sleep(Duration::from_secs(12)).await;
     wait_phase(&mut f.rx, Phase::Idle).await;
 }
