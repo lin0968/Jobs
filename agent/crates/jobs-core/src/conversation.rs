@@ -1082,7 +1082,7 @@ impl ToolExecutor for TurnExecutor {
                         text: if timed_out {
                             "剛剛沒有收到確認，所以我沒有執行，什麼都沒有變更。要的話可以再說一次。"
                         } else {
-                            "好的，已取消，什麼都沒有變更。"
+                            "好，不做了，什麼都沒有變更。"
                         }
                         .into(),
                     },

@@ -247,6 +247,9 @@ impl AgentLoop for ToolCallingLoop {
                         if !nudged {
                             nudged = true;
                             tracing::warn!("模型未呼叫工具卻宣稱完成，要求重做：{text}");
+                            // 把錯的回覆拿掉再重做：留著的話小模型會照抄自己剛剛那句
+                            messages.pop();
+                            outcome.new_messages.pop();
                             let nudge = ChatMessage::system(CLAIM_NUDGE);
                             messages.push(nudge.clone());
                             outcome.new_messages.push(nudge);

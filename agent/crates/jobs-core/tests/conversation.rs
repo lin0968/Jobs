@@ -348,7 +348,7 @@ async fn reject_and_timeout_cancel() {
     // 按取消要說一聲，不能默默消失
     let ui = wait_phase(&mut f.rx, Phase::Responding).await;
     assert!(
-        matches!(&ui.conversation.card, Some(Card::Speech { text }) if text.contains("已取消")),
+        matches!(&ui.conversation.card, Some(Card::Speech { text }) if text.contains("不做了")),
         "{:?}",
         ui.conversation.card
     );
@@ -819,7 +819,7 @@ async fn confirm_by_voice_or_text() {
     f.conv.user_text("先不要");
     let ui = wait_phase(&mut f.rx, Phase::Responding).await;
     assert!(
-        matches!(&ui.conversation.card, Some(Card::Speech { text }) if text.contains("已取消")),
+        matches!(&ui.conversation.card, Some(Card::Speech { text }) if text.contains("不做了")),
         "{:?}",
         ui.conversation.card
     );
