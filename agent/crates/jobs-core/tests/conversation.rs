@@ -787,3 +787,33 @@ async fn tap_then_silence_explains_on_screen() {
     tokio::time::sleep(Duration::from_secs(12)).await;
     wait_phase(&mut f.rx, Phase::Idle).await;
 }
+
+#[tokio::test]
+async fn confirm_by_voice_or_text() {
+    // 確認卡顯示中：說「好」＝確定、說「先不要」＝拒絕，麥克風要開著；其他話不影響卡片
+    let mut f = fixture(caps(true, false));
+    f.mock.push_tool_call("ac_off", json!({"room": "客廳"}));
+    f.conv.user_text("關掉客廳冷氣");
+    wait_phase(&mut f.rx, Phase::Confirming).await;
+    f.mock.set_transcript("好");
+    f.conv.audio(AudioClip {
+        pcm: vec![0; 3200],
+        sample_rate: 16000,
+        channels: 1,
+    });
+    wait_phase(&mut f.rx, Phase::Responding).await;
+    assert_eq!(f.ac_calls.load(Ordering::SeqCst), 1);
+    wait_phase(&mut f.rx, Phase::Idle).await;
+
+    f.mock.push_tool_call("ac_off", json!({"room": "臥室"}));
+    f.conv.user_text("關掉臥室冷氣");
+    wait_phase(&mut f.rx, Phase::Confirming).await;
+    f.conv.user_text("先不要");
+    let ui = wait_phase(&mut f.rx, Phase::Responding).await;
+    assert!(
+        matches!(&ui.conversation.card, Some(Card::Speech { text }) if text.contains("已取消")),
+        "{:?}",
+        ui.conversation.card
+    );
+    assert_eq!(f.ac_calls.load(Ordering::SeqCst), 1);
+}

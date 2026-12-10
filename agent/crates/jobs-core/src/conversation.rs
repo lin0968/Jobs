@@ -106,6 +106,56 @@ struct Inner {
     state: Mutex<State>,
 }
 
+/// 確認卡的口頭回答：「確定／好／對」→ 同意，「不要／先不要／不用」→ 拒絕，其他（或太長的句子）→ 不算。
+pub(crate) fn confirm_answer(text: &str) -> Option<bool> {
+    // 問句（「是哪兩個鬧鐘？」）不是回答，絕對不能當成「是」
+    const QUESTION: &[&str] = &["哪", "什麼", "嗎", "幾", "誰", "呢", "?", "？"];
+    if QUESTION.iter().any(|w| text.contains(w)) {
+        return None;
+    }
+    let t: String = text
+        .chars()
+        .filter(|c| {
+            !c.is_whitespace() && !c.is_ascii_punctuation() && !"，。！？、～…".contains(*c)
+        })
+        .collect();
+    if t.is_empty() || t.chars().count() > 8 {
+        return None;
+    }
+    const NO: &[&str] = &[
+        "不要",
+        "不用",
+        "不好",
+        "不是",
+        "不行",
+        "取消",
+        "算了",
+        "等一下",
+        "等等",
+        "別",
+    ];
+    const YES: &[&str] = &[
+        "確定",
+        "確認",
+        "好",
+        "對",
+        "是",
+        "可以",
+        "沒問題",
+        "執行",
+        "要",
+        "OK",
+        "ok",
+    ];
+    if NO.iter().any(|w| t.contains(w)) {
+        return Some(false);
+    }
+    if YES.iter().any(|w| t.starts_with(w)) {
+        return Some(true);
+    }
+    None
+}
+
 /// 對話控制器（可便宜地 clone，內部共用狀態）。
 #[derive(Clone)]
 pub struct Conversation {
@@ -206,7 +256,26 @@ impl Conversation {
         if text.trim().is_empty() {
             return;
         }
+        // 確認卡顯示中打「確定」「先不要」：直接回答確認卡（不然新的一句會把確認取消掉）
+        if self.answer_confirm(&text) {
+            return;
+        }
         self.start_turn(TurnInput::Text(text));
+    }
+
+    /// 確認卡顯示中，把一句話當成確認／拒絕；認得出來才回 true。
+    fn answer_confirm(&self, text: &str) -> bool {
+        let mut st = self.lock();
+        if st.phase != Phase::Confirming || st.confirm.is_none() {
+            return false;
+        }
+        let Some(yes) = confirm_answer(text) else {
+            return false;
+        };
+        if let Some(c) = st.confirm.take() {
+            let _ = c.tx.send(yes);
+        }
+        true
     }
 
     /// 一段語音（audio_end 時呼叫）。
@@ -224,6 +293,28 @@ impl Conversation {
             if st.phase == Phase::Listening {
                 self.go_idle(&mut st);
             }
+            return;
+        }
+        // 確認卡顯示中說的話（抱著小孩、手不方便的人）：只辨識「確定／先不要」，其他的忽略，卡片留著
+        let confirming = {
+            let st = self.lock();
+            st.phase == Phase::Confirming && st.confirm.is_some()
+        };
+        if confirming {
+            let Some(speech) = self.inner.rt.speech.clone() else {
+                return;
+            };
+            let conv = self.clone();
+            tokio::spawn(async move {
+                match speech.transcribe(&clip).await {
+                    Ok(text) => {
+                        if !conv.answer_confirm(&text) {
+                            tracing::debug!(%text, "確認卡顯示中聽到的不是確定／先不要，忽略");
+                        }
+                    }
+                    Err(e) => tracing::warn!("確認卡語音辨識失敗：{e:#}"),
+                }
+            });
             return;
         }
         self.start_turn(TurnInput::Audio(clip));
@@ -837,7 +928,12 @@ impl Inner {
     }
 
     fn sync_mic(&self, st: &mut State) {
-        let want = st.caps.mic && matches!(st.phase, Phase::Listening | Phase::FollowUp);
+        // 確認卡顯示中也收音：可以用說的回答「確定／先不要」
+        let want = st.caps.mic
+            && matches!(
+                st.phase,
+                Phase::Listening | Phase::FollowUp | Phase::Confirming
+            );
         if want != st.mic_on {
             st.mic_on = want;
             // 麥克風由 agent 關閉（取消、逾時、離開聆聽）後才送到的語音是殘留的，不可當成一句話；
@@ -927,7 +1023,11 @@ impl ToolExecutor for TurnExecutor {
                 let card = Card::Confirm {
                     request_id: request_id.clone(),
                     question,
-                    detail: None,
+                    // 有麥克風時告訴使用者可以用說的（確認期間也在收音）
+                    detail: st
+                        .caps
+                        .mic
+                        .then(|| "可以按按鈕，或直接說「確定」或「先不要」".to_string()),
                     icon: None,
                     // 「確定要取消鬧鐘嗎？」配「取消」按鈕會被誤會成「把鬧鐘取消」
                     confirm_label: "確定".into(),
@@ -1128,5 +1228,22 @@ mod correction_tests {
         assert!(n.contains("「二十六度」"), "{n}");
         assert!(correction_note("把冷氣關掉").is_none());
         assert!(correction_note("不對").is_none());
+    }
+}
+
+#[cfg(test)]
+mod confirm_answer_tests {
+    use super::confirm_answer;
+
+    #[test]
+    fn yes_no_words() {
+        assert_eq!(confirm_answer("好。"), Some(true));
+        assert_eq!(confirm_answer("確定"), Some(true));
+        assert_eq!(confirm_answer("對，刪掉"), Some(true));
+        assert_eq!(confirm_answer("先不要"), Some(false));
+        assert_eq!(confirm_answer("不好"), Some(false));
+        assert_eq!(confirm_answer("不用了"), Some(false));
+        assert_eq!(confirm_answer("是哪兩個鬧鐘"), None);
+        assert_eq!(confirm_answer("今天天氣怎麼樣呢我想知道"), None);
     }
 }
