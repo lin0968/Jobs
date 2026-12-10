@@ -17,6 +17,7 @@ tags: [home, device]
 - 單一設備：開／關、調整數值、切換模式 → `home_device_set`
 - 同一種設備全部房間：「全部的燈關掉」→ `home_device_set(device=燈, room=全部, power=false)`；只有使用者明確說「全部／所有」才這樣用，聽不出房間時要反問
 - 相對調整：「調暗一點」「冷氣再冷一點」「小聲一點」→ `adjust=down`（調亮／調高／大聲 → `up`），不要問使用者要幾 %；有說幅度時加 `amount`（「調高兩度」→ `adjust=up, amount=2`）
+- 想要「暗暗的就好」「微亮就好」「小夜燈那樣」（描述想要的亮度，不是「再暗一點」）→ 直接 `value=30`（燈關著時一起加 `power=true`）；「太亮了」→ `adjust=down`，不用填 amount
 - 查詢狀態：「冷氣開著嗎」「客廳有哪些電器開著」→ `home_device_status`
 - 全部關閉：「出門了，全部關掉」→ `home_all_off`（agent 會先顯示確認卡，使用者同意後才執行）
 - 想看監視器畫面（「幫我看看客廳」）不是這個技能，請見 `ui-navigation`。

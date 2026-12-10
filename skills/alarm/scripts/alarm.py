@@ -153,6 +153,8 @@ def resolve_at(time_str: str, day: str | None) -> datetime:
         target = today
     elif day == "tomorrow":
         target = today + timedelta(days=1)
+    elif day == "day_after_tomorrow":
+        target = today + timedelta(days=2)
     elif day.removeprefix("next_") in DAY_CODES:
         # 「週一」→ 最近的週一（今天是週一且時間還沒到就是今天）；「下週一」→ 下一週的週一
         wd = DAY_CODES.index(day.removeprefix("next_"))
@@ -170,7 +172,7 @@ def resolve_at(time_str: str, day: str | None) -> datetime:
         except ValueError as e:
             raise ToolError(f"日期不存在：{day}") from e
     else:
-        raise ToolError("day 必須是 today、tomorrow、mon～sun、next_mon～next_sun 或 YYYY-MM-DD")
+        raise ToolError("day 必須是 today、tomorrow、day_after_tomorrow（後天）、mon～sun、next_mon～next_sun 或 YYYY-MM-DD")
     at = datetime.combine(target, datetime.min.time()).replace(hour=hour, minute=minute)
     if at <= current:
         raise ToolError(f"{day_word(target, today)} {hour:02d}:{minute:02d} 已經過了，請改設其他時間")
@@ -182,7 +184,7 @@ def alarm_set(params: dict) -> dict:
     label = label.strip() if isinstance(label, str) and label.strip() else None
     # 「設一個鬧鐘叫晚餐」→ 名稱是「晚餐」，不是「叫晚餐」
     if label:
-        label = re.sub(r"^(叫做|叫作|名稱是|叫)\s*", "", label).strip() or None
+        label = re.sub(r"^(叫做|叫作|名稱是|叫我|叫)\s*", "", label).strip() or None
     # 模型常把時間當名稱（「早上7點」），卡片就變成「明天早上・早上7點 07:00」
     if label and re.fullmatch(r"(今天|明天|後天)?(凌晨|早上|上午|中午|下午|晚上|半夜)?\s*[0-9０-９一二三四五六七八九十兩]+\s*(點|:|：)?\s*([0-9０-９一二三四五六七八九十]+分?|半|整)?", label):
         label = None
@@ -301,7 +303,8 @@ def _day_filter(hits: list[dict], day, current: datetime) -> list[dict]:
     if not (isinstance(day, str) and day):
         return hits
     today = current.date()
-    want = {"today": today, "tomorrow": today + timedelta(days=1)}.get(day)
+    want = {"today": today, "tomorrow": today + timedelta(days=1),
+            "day_after_tomorrow": today + timedelta(days=2)}.get(day)
     if want is None and DATE_RE.match(day):
         want = date.fromisoformat(day)
     return [a for a in hits if datetime.fromisoformat(a["at"]).date() == want]
@@ -368,7 +371,8 @@ def find_cancel_target(alarms: list[dict], params: dict) -> dict:
         day = params.get("day")
         if isinstance(day, str) and day:
             today = current.date()
-            want = {"today": today, "tomorrow": today + timedelta(days=1)}.get(day)
+            want = {"today": today, "tomorrow": today + timedelta(days=1),
+            "day_after_tomorrow": today + timedelta(days=2)}.get(day)
             if want is None and DATE_RE.match(day):
                 want = date.fromisoformat(day)
             hits = [a for a in hits if datetime.fromisoformat(a["at"]).date() == want]

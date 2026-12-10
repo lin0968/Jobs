@@ -225,3 +225,9 @@ def test_cancel_by_label_only(run_tool):
 def test_label_drops_call_prefix(run_tool):
     run = run_tool(SKILL_DIR, "alarm_set", {"time": "18:00", "day": "tomorrow", "label": "叫晚餐"})
     assert run.card["caption"].endswith("・晚餐")
+
+
+def test_day_after_tomorrow(run_tool):
+    run = run_tool(SKILL_DIR, "alarm_set", {"time": "07:00", "day": "day_after_tomorrow", "label": "叫我開店"})
+    assert run.card["caption"].startswith("後天")
+    assert run.card["caption"].endswith("・開店")
