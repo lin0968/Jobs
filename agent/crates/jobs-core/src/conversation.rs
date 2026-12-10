@@ -706,6 +706,7 @@ impl Conversation {
             conv: self.clone(),
             turn_id,
             cancel: cancel.clone(),
+            confirmed_tools: Mutex::default(),
         });
         let result = rt
             .agent_loop
@@ -1005,6 +1006,8 @@ struct TurnExecutor {
     conv: Conversation,
     turn_id: u64,
     cancel: CancellationToken,
+    /// 這一輪使用者已經確認過的工具：同一句話裡的第二次呼叫（「開會跟週會都刪掉」）不再跳第二張確認卡
+    confirmed_tools: Mutex<std::collections::HashSet<String>>,
 }
 
 /// 從工具描述取一個簡短標題。
@@ -1041,7 +1044,12 @@ impl ToolExecutor for TurnExecutor {
         let spec = tool.spec().clone();
 
         // 確認卡
-        if meta.confirm {
+        let already_confirmed = self
+            .confirmed_tools
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .contains(&name);
+        if meta.confirm && !already_confirmed {
             let request_id = uuid::Uuid::new_v4().to_string();
             let question = match &meta.confirm_template {
                 Some(t) => fill_template(t, &args),
@@ -1100,6 +1108,12 @@ impl ToolExecutor for TurnExecutor {
             }
             conv.log("confirm", json!({"tool": name, "confirmed": confirmed}))
                 .await;
+            if confirmed {
+                self.confirmed_tools
+                    .lock()
+                    .unwrap_or_else(|e| e.into_inner())
+                    .insert(name.clone());
+            }
             if !confirmed {
                 if self.cancel.is_cancelled() {
                     return ToolOutput::cancelled();

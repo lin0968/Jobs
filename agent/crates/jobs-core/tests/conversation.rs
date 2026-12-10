@@ -846,3 +846,17 @@ async fn interrupted_utterance_is_carried_over() {
         last.messages
     );
 }
+
+#[tokio::test]
+async fn one_confirm_per_tool_per_turn() {
+    // 「客廳跟臥室的冷氣都關掉」：同一句話呼叫兩次同一個需確認的工具，只要確認一次
+    let mut f = fixture(caps(false, false));
+    f.mock
+        .push_tool_call("ac_off", json!({"room": "客廳"}))
+        .push_tool_call("ac_off", json!({"room": "臥室"}));
+    f.conv.user_text("客廳跟臥室的冷氣都關掉");
+    wait_phase(&mut f.rx, Phase::Confirming).await;
+    f.conv.ui_action(UiAction::Confirm, None, None);
+    wait_phase(&mut f.rx, Phase::Responding).await;
+    assert_eq!(f.ac_calls.load(Ordering::SeqCst), 2);
+}
