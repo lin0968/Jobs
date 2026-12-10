@@ -35,7 +35,7 @@ export function TextInputSheet({
         enterKeyHint="send"
         onChange={(e) => setText(e.target.value)}
         onKeyDown={(e) => e.key === "Escape" && onClose()}
-        placeholder={!canSend ? "未連線，無法送出" : listening ? "🎤 麥克風在聽：可以直接說，或在這裡打字…" : "輸入要說的話…"}
+        placeholder={!canSend ? "未連線，無法送出" : listening ? "🎤 麥克風在聽，可說或打字…" : "輸入要說的話…"}
         aria-label="文字輸入"
       />
       <button type="submit" disabled={!canSend || !text.trim()}>

@@ -109,7 +109,7 @@ export function BodyApp({ api, fixedTime, demoBattery, overlay }: Props) {
       {kbOpen ? (
         <TextInputSheet
           initial={kbInitial}
-          listening={!!view.layer && (view.layer.awaitingFollowUp || view.layer.screen.id === "listening" || view.layer.screen.id === "follow_up")}
+          listening={api.media.mic === "on" && !!view.layer && (view.layer.awaitingFollowUp || view.layer.screen.id === "listening" || view.layer.screen.id === "follow_up")}
           canSend={online}
           onSend={(text) => send({ type: "user_text", text })}
           onClose={() => {
