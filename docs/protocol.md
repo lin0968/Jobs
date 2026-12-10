@@ -78,7 +78,7 @@ model-server（Python，預設 127.0.0.1:8001）或任何 OpenAI 相容雲端服
 | `listening` | UI-03 我在聽… | null（字幕用 transcript） |
 | `thinking` | UI-04 思考中… | null |
 | `responding` | UI-05 沉浸式 / UI-06 資訊式 / UI-07 / UI-08 | `speech` / `weather` / `info` / `quick_done` / `device` |
-| `confirming` | UI-09 等待確認 | `confirm` |
+| `confirming` | UI-09 等待確認（麥克風保持開啟：說「確定／好／對」或「不要／先不要」等同按鈕，問句與其他話忽略；打字同理） | `confirm` |
 | `working` | UI-12A 簡易執行 / UI-12B 長時間執行 | `working` |
 | `error` | UI-10 任務失敗 | `error` |
 | `follow_up` | UI-11 我在這裡 | null；剛回答完進來時沿用上一張回覆卡（`keep_card_in_follow_up`，預設開；麥克風已開，可直接追問） |
