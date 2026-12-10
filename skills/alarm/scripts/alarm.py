@@ -184,7 +184,20 @@ def alarm_set(params: dict) -> dict:
     if label and re.fullmatch(r"(今天|明天|後天)?(凌晨|早上|上午|中午|下午|晚上|半夜)?", label):
         label = None
     in_minutes = params.get("in_minutes")
-    if in_minutes is not None:
+    shift = params.get("shift_minutes")
+    if shift is not None:
+        # 「再延後十分鐘」：從剛剛那個鬧鐘的時間往後推，不是從現在算
+        if isinstance(shift, bool) or not isinstance(shift, int) or shift == 0 or not -720 <= shift <= 720:
+            raise ToolError("延後／提早的分鐘數要在 -720 到 720 之間，而且不能是 0")
+        current_alarms = load_alarms()
+        if not current_alarms:
+            raise ToolError("目前沒有可以延後的鬧鐘")
+        latest = max(current_alarms, key=lambda a: a.get("created_at", ""))
+        at = datetime.fromisoformat(latest["at"]) + timedelta(minutes=shift)
+        if at <= now():
+            raise ToolError("提早之後的時間已經過了")
+        params = {**params, "replace": "latest"}
+    elif in_minutes is not None:
         # 「十分鐘後」：由工具依現在時間換算，不讓模型自己算
         if isinstance(in_minutes, bool) or not isinstance(in_minutes, int) or not 1 <= in_minutes <= 24 * 60:
             raise ToolError("幾分鐘後要在 1 到 1440 分鐘之間")

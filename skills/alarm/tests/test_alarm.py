@@ -191,3 +191,12 @@ def test_cancel_matching_by_label(run_tool):
     assert run.card["value"] == "3 個"
     assert "嚇媽2" in run.card["caption"]
     assert run_tool(SKILL_DIR, "alarm_list", {}).card["body"] == "共有 1 個鬧鐘"
+
+
+def test_shift_latest_from_alarm_time(run_tool):
+    run_tool(SKILL_DIR, "alarm_set", {"time": "10:26", "day": "tomorrow", "label": "休息"})
+    run = run_tool(SKILL_DIR, "alarm_set", {"shift_minutes": 10})
+    assert run.card["value"] == "10:36"
+    assert run.card["title"] == "鬧鐘已改好"
+    assert "休息" in run.card["caption"]
+    assert run_tool(SKILL_DIR, "alarm_list", {}).card["body"] == "共有 1 個鬧鐘"
