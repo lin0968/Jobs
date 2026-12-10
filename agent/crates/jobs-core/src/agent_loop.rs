@@ -65,6 +65,23 @@ const PAST_MARKERS: &[&str] = &[
     "幫我改了",
 ];
 
+/// 回答裡的每個數字是否都已出現在這一句之前的對話（系統說明、先前的回答與工具結果）。
+fn numbers_seen_before(text: &str, messages: &[ChatMessage]) -> bool {
+    let last_user = messages.iter().rposition(|m| m.role == "user");
+    let context: String = messages
+        .iter()
+        .enumerate()
+        .filter(|(i, m)| Some(*i) != last_user && m.role != "user")
+        .filter_map(|(_, m)| m.content.as_deref())
+        .collect::<Vec<_>>()
+        .join("\n");
+    let mut nums = text
+        .split(|c: char| !c.is_ascii_digit())
+        .filter(|s| !s.is_empty())
+        .peekable();
+    nums.peek().is_some() && nums.all(|n| context.contains(n))
+}
+
 fn asks_about_past(messages: &[ChatMessage]) -> bool {
     messages
         .iter()
@@ -140,8 +157,9 @@ const FACT_MARKERS: &[&str] = &["°C", "%", "降雨機率"];
 const CLAIM_NUDGE: &str = "（系統提醒）你剛才沒有成功呼叫任何工具，卻說事情已經做了、正在做，或講出了沒查過的數字。這是錯的：沒有呼叫工具就什麼都沒有發生，也沒有任何資料。請現在呼叫對應的工具去做或去查；如果工具失敗、沒有合適的工具或資訊不夠，就照實說做不到或反問使用者。";
 
 // 打字的人也會看到這句，不要用「聽」；說清楚沒有變更，請他換個說法
+// 「換個說法」對長輩太抽象：直接給一句可以照著說的例子
 const CLAIM_FALLBACK: &str =
-    "抱歉，這次沒有處理好，也沒有執行任何動作。可以換個說法，或一次說一件事嗎？";
+    "抱歉，這次沒有處理好，也沒有執行任何動作。可以把整句再說一次嗎？例如「客廳的燈打開」。";
 
 impl Default for ToolCallingLoop {
     fn default() -> Self {
@@ -218,7 +236,9 @@ impl AgentLoop for ToolCallingLoop {
             if calls.is_empty() {
                 outcome.text = reply.content.filter(|t| !t.trim().is_empty());
                 if let Some(text) = &outcome.text {
-                    if !any_success && !past && self.claims_done(text, !any_call) {
+                    // 數字都在先前的對話裡出現過（例如解釋剛剛卡片上的「40%」）就不算編造
+                    let facts = !any_call && !numbers_seen_before(text, &messages);
+                    if !any_success && !past && self.claims_done(text, facts) {
                         if !nudged {
                             nudged = true;
                             tracing::warn!("模型未呼叫工具卻宣稱完成，要求重做：{text}");
@@ -369,6 +389,18 @@ impl AgentLoop for ToolCallingLoop {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn numbers_from_earlier_turns_are_not_made_up() {
+        // 解釋剛剛卡片上的「40%」不算編造；沒出現過的數字仍要擋
+        let msgs = vec![
+            ChatMessage::system("你已經完成的操作：08:30 客廳燈已開啟，亮度 40%。"),
+            ChatMessage::user("四十是什麼意思"),
+        ];
+        assert!(numbers_seen_before("40 是亮度 40%。", &msgs));
+        assert!(!numbers_seen_before("台北今天 25°C。", &msgs));
+        assert!(!numbers_seen_before("沒有數字。", &msgs));
+    }
 
     #[test]
     fn detects_completion_claims() {
