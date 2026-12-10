@@ -1528,3 +1528,17 @@
 .info__items:has(> :nth-child(13)) .info__item {
   padding-block: calc(0.6 * var(--u));
 }
+/* 直式手機：清單卡改單欄、大字（兩欄時每項只剩約 9px），放不下就在卡片內捲動 */
+@container root (orientation: portrait) {
+  .info__items,
+  .info__items:has(> :nth-child(7)),
+  .info__items:has(> :nth-child(13)) {
+    grid-template-columns: 1fr;
+    font-size: calc(5.2 * var(--u));
+    row-gap: calc(1 * var(--u));
+  }
+  .card.info:has(.info__items) {
+    overflow-y: auto;
+    max-height: 100%;
+  }
+}

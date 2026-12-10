@@ -151,7 +151,7 @@ export function ConfirmActions({ card, act, compact }: { card: ConfirmCard; act:
       </div>
       {card.timeout_s > 0 && (
         <div className="countdown" aria-live="polite">
-          {expired ? "已逾時，不會執行" : `${left} 秒後未回應將自動取消`}
+          {expired ? "已逾時，不會執行" : `${left} 秒沒回應就不執行`}
         </div>
       )}
     </div>
