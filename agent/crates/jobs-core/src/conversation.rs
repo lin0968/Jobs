@@ -929,8 +929,9 @@ impl ToolExecutor for TurnExecutor {
                     question,
                     detail: None,
                     icon: None,
-                    confirm_label: "確認".into(),
-                    cancel_label: "取消".into(),
+                    // 「確定要取消鬧鐘嗎？」配「取消」按鈕會被誤會成「把鬧鐘取消」
+                    confirm_label: "確定".into(),
+                    cancel_label: "先不要".into(),
                     timeout_s: timeout.as_secs() as u32,
                 };
                 let transcript = st.transcript.clone();

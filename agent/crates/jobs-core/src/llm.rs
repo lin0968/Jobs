@@ -311,7 +311,9 @@ pub fn clean_speech(text: &str) -> String {
         }
     }
     s.push_str(rest);
-    let s = to_traditional(&s.replace("**", "").replace("__", "").replace('`', ""));
+    let s = to_traditional(&strip_latex(
+        &s.replace("**", "").replace("__", "").replace('`', ""),
+    ));
     // 表情符號：語音念不出來、畫面字型也不一致
     let s: String = s
         .chars()
@@ -330,13 +332,49 @@ pub fn clean_speech(text: &str) -> String {
             continue;
         }
         if let Some(last) = out.chars().last() {
-            if !"：:。！？!?，、；;—－".contains(last) {
+            // 分步算式（下一行以「=」開頭）接在同一行，不要用「；」切開
+            if line.starts_with(['=', '＝']) {
+                out.push(' ');
+            } else if !"：:。！？!?，、；;—－".contains(last) {
                 out.push('；');
             }
         }
         out.push_str(line);
     }
     out
+}
+
+/// 模型寫數學時常用 LaTeX（`$\frac{2}{3}$`）：畫面與語音都看不懂，換成「2/3」「×」。
+fn strip_latex(text: &str) -> String {
+    const FRAC: &str = "\\frac";
+    let mut s = text.to_string();
+    while let Some(pos) = s.find(FRAC) {
+        let after = &s[pos + FRAC.len()..];
+        let parse = |t: &str| -> Option<(String, usize)> {
+            let t = t.strip_prefix('{')?;
+            let end = t.find('}')?;
+            Some((t[..end].to_string(), end + 2))
+        };
+        match parse(after).and_then(|(a, n)| parse(&after[n..]).map(|(b, m)| (a, b, n + m))) {
+            Some((a, b, used)) => {
+                // 帶分數「1\frac{5}{12}」要念成「1又5/12」，不可以變成「15/12」
+                let whole = s[..pos].ends_with(|c: char| c.is_ascii_digit());
+                let join = if whole { "又" } else { "" };
+                s.replace_range(pos..pos + FRAC.len() + used, &format!("{join}{a}/{b}"))
+            }
+            None => break,
+        }
+    }
+    s.replace("\\times", "×")
+        .replace("\\cdot", "×")
+        .replace("\\div", "÷")
+        .replace("\\left", "")
+        .replace("\\right", "")
+        .replace("\\(", "")
+        .replace("\\)", "")
+        .replace("\\[", "")
+        .replace("\\]", "")
+        .replace('$', "")
 }
 
 /// 移除推理模型放在回答裡的 `<think>…</think>`。
@@ -414,6 +452,16 @@ mod clean_speech_tests {
             ),
             "燈：關閉；冷氣：開著"
         );
+    }
+
+    #[test]
+    fn latex_and_math_steps_are_readable() {
+        assert_eq!(
+            clean_speech("要算 $\\frac{2}{3} + \\frac{3}{4}$，答案是 $1\\frac{5}{12}$"),
+            "要算 2/3 + 3/4，答案是 1又5/12"
+        );
+        assert_eq!(clean_speech("2 \\times 3"), "2 × 3");
+        assert_eq!(clean_speech("1.25 × 0.4\n= 0.5"), "1.25 × 0.4 = 0.5");
     }
 
     #[test]
