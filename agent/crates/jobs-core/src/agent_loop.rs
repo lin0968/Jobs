@@ -127,7 +127,7 @@ pub struct ToolCallingLoop {
 pub const DEFAULT_CLAIM_MARKERS: &[&str] = &[
     "調", "调", "設", "设", "開", "开", "關", "关", "打開", "取消", "送出", "確認", "确认", "切換",
     "完成", "啟動", "啟用", "停止", "刪除", "新增", "記下", "幫你", "幫您", "為你", "為您", "替你",
-    "替您", "把", "從",
+    "替您", "把", "從", "刪", "删",
 ];
 
 /// 不靠「已」也代表完成的片語。
@@ -178,7 +178,12 @@ impl ToolCallingLoop {
     fn claims_done(&self, text: &str, check_facts: bool) -> bool {
         // 「已經關閉了」也算「已關閉」；問句（以「？」結尾的子句）不算宣稱。
         // 以逗號切成子句：「已經關掉客廳的燈了，您要開哪個房間的燈呢？」前半仍是宣稱
-        let text = text.replace("已經", "已").replace("已经", "已");
+        // 「已經都刪掉囉」「已全部關好」：中間的「都／全部」不影響宣稱
+        let text = text
+            .replace("已經", "已")
+            .replace("已经", "已")
+            .replace("已都", "已")
+            .replace("已全部", "已");
         let text: String = text
             .split_inclusive(['。', '！', '!', '；', '\n', '？', '?', '，', ','])
             .filter(|s| !s.trim_end().ends_with(['？', '?']))
@@ -437,6 +442,7 @@ mod tests {
         ] {
             assert!(!l.claims_done(t, true), "{t}");
         }
+        assert!(l.claims_done("目前沒有任何標籤為「吃藥」的鬧鐘了，已經都刪掉囉！", false));
         // 工具失敗後說明範圍：不算編造
         assert!(!l.claims_done("冷氣只能設定在 16–30°C 之間。", false));
     }

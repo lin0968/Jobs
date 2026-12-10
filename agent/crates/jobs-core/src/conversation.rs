@@ -263,14 +263,22 @@ impl Conversation {
         self.start_turn(TurnInput::Text(text));
     }
 
-    /// 確認卡顯示中，把一句話當成確認／拒絕；認得出來才回 true。
+    /// 確認卡顯示中的一句話：確認／拒絕，或認不出來時提示使用者；只要確認卡在，就回 true（這句話不再當成新的請求）。
     fn answer_confirm(&self, text: &str) -> bool {
         let mut st = self.lock();
         if st.phase != Phase::Confirming || st.confirm.is_none() {
             return false;
         }
         let Some(yes) = confirm_answer(text) else {
-            return false;
+            // 聽到／打了別的話：卡片留著，但要讓使用者知道有收到、現在在等什麼
+            let heard: String = text.trim().chars().take(12).collect();
+            if let Some(Card::Confirm { detail, .. }) = st.card.as_mut() {
+                *detail = Some(format!(
+                    "聽到「{heard}」。請先回答這張卡片：說或按「確定」或「先不要」"
+                ));
+            }
+            self.inner.emit_ui(&st);
+            return true;
         };
         if let Some(c) = st.confirm.take() {
             let _ = c.tx.send(yes);
@@ -309,7 +317,7 @@ impl Conversation {
                 match speech.transcribe(&clip).await {
                     Ok(text) => {
                         if !conv.answer_confirm(&text) {
-                            tracing::debug!(%text, "確認卡顯示中聽到的不是確定／先不要，忽略");
+                            tracing::debug!(%text, "確認卡已經不在了，忽略");
                         }
                     }
                     Err(e) => tracing::warn!("確認卡語音辨識失敗：{e:#}"),
@@ -990,7 +998,8 @@ impl ToolExecutor for TurnExecutor {
             json!({})
         } else {
             match serde_json::from_str(&call.function.arguments) {
-                Ok(v) => v,
+                // 模型偶爾用簡體填參數（「吃药」），技能用名稱比對就找不到「吃藥」
+                Ok(v) => crate::llm::traditional_args(v),
                 Err(e) => return ToolOutput::failure(format!("工具參數不是合法 JSON：{e}"), false),
             }
         };
@@ -1024,10 +1033,9 @@ impl ToolExecutor for TurnExecutor {
                     request_id: request_id.clone(),
                     question,
                     // 有麥克風時告訴使用者可以用說的（確認期間也在收音）
-                    detail: st
-                        .caps
-                        .mic
-                        .then(|| "可以按按鈕，或直接說「確定」或「先不要」".to_string()),
+                    detail: st.caps.mic.then(|| {
+                        "可以按按鈕，或直接說（打字也行）「確定」或「先不要」".to_string()
+                    }),
                     icon: None,
                     // 「確定要取消鬧鐘嗎？」配「取消」按鈕會被誤會成「把鬧鐘取消」
                     confirm_label: "確定".into(),

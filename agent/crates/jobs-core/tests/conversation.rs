@@ -808,6 +808,14 @@ async fn confirm_by_voice_or_text() {
     f.mock.push_tool_call("ac_off", json!({"room": "臥室"}));
     f.conv.user_text("關掉臥室冷氣");
     wait_phase(&mut f.rx, Phase::Confirming).await;
+    // 問句：卡片留著，提示聽到了什麼
+    f.conv.user_text("是哪一台？");
+    let ui = wait_phase(&mut f.rx, Phase::Confirming).await;
+    assert!(
+        matches!(&ui.conversation.card, Some(Card::Confirm { detail: Some(d), .. }) if d.contains("是哪一台")),
+        "{:?}",
+        ui.conversation.card
+    );
     f.conv.user_text("先不要");
     let ui = wait_phase(&mut f.rx, Phase::Responding).await;
     assert!(

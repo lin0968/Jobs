@@ -252,6 +252,9 @@ const SIMPLIFIED: &[(char, char)] = &[
     ('单', '單'),
     ('双', '雙'),
     ('简', '簡'),
+    ('药', '藥'),
+    ('删', '刪'),
+    ('饭', '飯'),
 ];
 
 /// 台灣不常用的大陸用語。
@@ -272,6 +275,20 @@ const MAINLAND_TERMS: &[(&str, &str)] = &[
     ("充電寶", "行動電源"),
     ("土豆", "馬鈴薯"),
 ];
+
+/// 工具參數裡的字串值轉成繁體（鍵名不動）。
+pub fn traditional_args(value: Value) -> Value {
+    match value {
+        Value::String(s) => Value::String(to_traditional(&s)),
+        Value::Array(a) => Value::Array(a.into_iter().map(traditional_args).collect()),
+        Value::Object(o) => Value::Object(
+            o.into_iter()
+                .map(|(k, v)| (k, traditional_args(v)))
+                .collect(),
+        ),
+        other => other,
+    }
+}
 
 fn to_traditional(text: &str) -> String {
     let mut text: String = text
