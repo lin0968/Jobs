@@ -199,6 +199,7 @@ def test_ac_power_on_resets_extreme_temperature(run_tool):
     run = run_tool(SKILL_DIR, "home_device_set", {"room": "臥室", "device": "冷氣", "power": True})
     assert run.card["value"] == "27"
     assert "太極端" in run.card["summary"]
+    assert "太極端" in run.card["attrs"][0]["label"]
 
 
 def test_tiny_percent_amount_uses_nudge(run_tool):

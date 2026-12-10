@@ -180,6 +180,9 @@ def resolve_at(time_str: str, day: str | None) -> datetime:
 def alarm_set(params: dict) -> dict:
     label = params.get("label")
     label = label.strip() if isinstance(label, str) and label.strip() else None
+    # 「設一個鬧鐘叫晚餐」→ 名稱是「晚餐」，不是「叫晚餐」
+    if label:
+        label = re.sub(r"^(叫做|叫作|名稱是|叫)\s*", "", label).strip() or None
     # 模型常把時間當名稱（「早上7點」），卡片就變成「明天早上・早上7點 07:00」
     if label and re.fullmatch(r"(今天|明天|後天)?(凌晨|早上|上午|中午|下午|晚上|半夜)?\s*[0-9０-９一二三四五六七八九十兩]+\s*(點|:|：)?\s*([0-9０-９一二三四五六七八九十]+分?|半|整)?", label):
         label = None

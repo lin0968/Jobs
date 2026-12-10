@@ -332,7 +332,11 @@ def set_one(registry: dict, store: StateStore, dev: dict, params: dict) -> tuple
         content = (f"指令已送出但未確認：{label} 期望狀態為 {described}，設備沒有回報。"
                    f"請告訴使用者「指令已送出」，不要說已設定完成。")
     power_only = set(changes) == {"power"} and not params.get("adjust")
-    return content, device_card(dev, state, result.acknowledged, summary, power_only)
+    card = device_card(dev, state, result.acknowledged, summary, power_only)
+    if clamp_note and result.acknowledged:
+        # 聽不到語音的人也要看得到「為什麼不是我說的數字」
+        card.setdefault("attrs", []).insert(0, {"icon": "generic", "label": clamp_note.rstrip("。")})
+    return content, card
 
 
 def home_device_status(params: dict) -> dict:

@@ -220,3 +220,8 @@ def test_cancel_by_label_only(run_tool):
     assert "泡牛奶" in run.card["caption"]
     missing = run_tool(SKILL_DIR, "alarm_cancel", {"label": "洗澡"})
     assert "沒有叫「洗澡」" in missing.result["error"]
+
+
+def test_label_drops_call_prefix(run_tool):
+    run = run_tool(SKILL_DIR, "alarm_set", {"time": "18:00", "day": "tomorrow", "label": "叫晚餐"})
+    assert run.card["caption"].endswith("・晚餐")
