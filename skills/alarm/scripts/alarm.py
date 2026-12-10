@@ -254,6 +254,37 @@ def _spoken(alarm: dict) -> str:
     return f"{caption_for(at)} {at:%H:%M}"
 
 
+def _day_filter(hits: list[dict], day, current: datetime) -> list[dict]:
+    if not (isinstance(day, str) and day):
+        return hits
+    today = current.date()
+    want = {"today": today, "tomorrow": today + timedelta(days=1)}.get(day)
+    if want is None and DATE_RE.match(day):
+        want = date.fromisoformat(day)
+    return [a for a in hits if datetime.fromisoformat(a["at"]).date() == want]
+
+
+def find_cancel_targets(alarms: list[dict], params: dict) -> list[dict]:
+    """all_matching=true：取消符合時間／日期的全部（「明天那些不要了」「兩個都刪」）。"""
+    if not params.get("all_matching"):
+        return [find_cancel_target(alarms, params)]
+    current = now()
+    hits = sorted((a for a in alarms if datetime.fromisoformat(a["at"]) > current), key=lambda a: a["at"])
+    time_str = params.get("time")
+    if isinstance(time_str, str) and time_str.strip():
+        m = TIME_RE.match(time_str.strip())
+        if not m:
+            raise ToolError("請說出要取消的鬧鐘時間，例如早上六點半")
+        hhmm = f"{int(m.group(1)):02d}:{int(m.group(2)):02d}"
+        hits = [a for a in hits if datetime.fromisoformat(a["at"]).strftime("%H:%M") == hhmm]
+    elif not params.get("day"):
+        raise ToolError("要一次取消好幾個時，請說出是哪一天或幾點的；全部刪掉請用 alarm_cancel_all")
+    hits = _day_filter(hits, params.get("day"), current)
+    if not hits:
+        raise ToolError("沒有符合的鬧鐘")
+    return hits
+
+
 def find_cancel_target(alarms: list[dict], params: dict) -> dict:
     """依 id、時間（可加日期）或「最近設定的那個」找出要取消的鬧鐘。錯誤訊息會直接給使用者看，所以不提 id。"""
     current = now()
@@ -271,6 +302,10 @@ def find_cancel_target(alarms: list[dict], params: dict) -> dict:
             raise ToolError("請說出要取消的鬧鐘時間，例如早上六點半")
         hhmm = f"{int(m.group(1)):02d}:{int(m.group(2)):02d}"
         hits = [a for a in upcoming if datetime.fromisoformat(a["at"]).strftime("%H:%M") == hhmm]
+        label = params.get("label")
+        if isinstance(label, str) and label.strip() and len(hits) > 1:
+            named = [a for a in hits if label.strip() in (a.get("label") or "")]
+            hits = named or hits
         day = params.get("day")
         if isinstance(day, str) and day:
             today = current.date()
@@ -281,7 +316,11 @@ def find_cancel_target(alarms: list[dict], params: dict) -> dict:
         if not hits:
             raise ToolError(f"沒有 {hhmm} 的鬧鐘")
         if len(hits) > 1:
-            raise ToolError("有好幾個 " + hhmm + " 的鬧鐘：" + "、".join(_spoken(a) for a in hits) + "，請說是哪一天的")
+            names = "、".join(_spoken(a) + (f"（{a['label']}）" if a.get("label") else "") for a in hits)
+            same_day = len({datetime.fromisoformat(a["at"]).date() for a in hits}) == 1
+            # 同一天同時間的好幾個，問「哪一天」沒有用：請使用者選名稱，或一起刪（all_matching）
+            ask = "要刪哪一個？也可以全部一起刪" if same_day else "請說是哪一天的"
+            raise ToolError(f"有 {len(hits)} 個 {hhmm} 的鬧鐘：{names}，{ask}")
         return hits[0]
     if params.get("latest"):
         if not upcoming:
@@ -296,9 +335,19 @@ def find_cancel_target(alarms: list[dict], params: dict) -> dict:
 
 def alarm_cancel(params: dict) -> dict:
     alarms = load_alarms()
-    target = find_cancel_target(alarms, params)
-    alarms.remove(target)
+    targets = find_cancel_targets(alarms, params)
+    for t in targets:
+        alarms.remove(t)
     save_alarms(alarms)
+    if len(targets) > 1:
+        names = "、".join(describe(t) for t in targets)
+        return {
+            "content": f"已取消 {len(targets)} 個鬧鐘：{names}",
+            "card": {"kind": "quick_done", "title": "鬧鐘已取消", "value": f"{len(targets)} 個",
+                     "caption": "、".join(datetime.fromisoformat(t["at"]).strftime("%H:%M") for t in targets),
+                     "icon": "check"},
+        }
+    target = targets[0]
     at = datetime.fromisoformat(target["at"])
     # 卡片寫出是哪一個（含名稱），使用者才看得出有沒有取消錯
     caption = caption_for(at) + (f"・{target['label']}" if target.get("label") else "")

@@ -1,17 +1,46 @@
 {
   "$schema": "../../schema/tool.schema.json",
   "name": "alarm_cancel",
-  "description": "取消一個鬧鐘。使用者說時間（「取消明天六點半那個」）就給 time（和 day）；說「剛剛那個」就給 latest=true；只有一個鬧鐘時可以都不給。不必先列出鬧鐘。要刪掉全部時改用 alarm_cancel_all（會先確認）。",
+  "description": "取消一個鬧鐘。使用者說時間（「取消明天六點半那個」）就給 time（和 day）；說「剛剛那個」就給 latest=true；只有一個鬧鐘時可以都不給。不必先列出鬧鐘。「明天那些都不要了」「兩個都刪」→ all_matching=true（加 day 或 time）；要刪掉全部時改用 alarm_cancel_all（會先確認）。",
   "parameters": {
     "type": "object",
     "properties": {
-      "time": { "type": "string", "pattern": "^([01]?[0-9]|2[0-3]):[0-5][0-9]$", "description": "要取消的鬧鐘時間，24 小時制 HH:MM" },
-      "day": { "type": "string", "pattern": "^(today|tomorrow|[0-9]{4}-[0-9]{2}-[0-9]{2})$", "description": "可選：today、tomorrow 或 YYYY-MM-DD，同一時間有多個鬧鐘時用來區分" },
-      "latest": { "type": "boolean", "description": "true＝取消最近設定的那個（「剛剛那個」）" },
-      "id": { "type": "string", "description": "可選：鬧鐘 id（alarm_list 的內容裡有）" }
+      "time": {
+        "type": "string",
+        "pattern": "^([01]?[0-9]|2[0-3]):[0-5][0-9]$",
+        "description": "要取消的鬧鐘時間，24 小時制 HH:MM"
+      },
+      "day": {
+        "type": "string",
+        "pattern": "^(today|tomorrow|[0-9]{4}-[0-9]{2}-[0-9]{2})$",
+        "description": "可選：today、tomorrow 或 YYYY-MM-DD，同一時間有多個鬧鐘時用來區分"
+      },
+      "latest": {
+        "type": "boolean",
+        "description": "true＝取消最近設定的那個（「剛剛那個」）"
+      },
+      "id": {
+        "type": "string",
+        "description": "可選：鬧鐘 id（alarm_list 的內容裡有）"
+      },
+      "all_matching": {
+        "type": "boolean",
+        "description": "true＝取消符合 time／day 的全部鬧鐘（例如明天的全部、07:30 的兩個都刪）"
+      },
+      "label": {
+        "type": "string",
+        "description": "可選：同一時間有好幾個時，用鬧鐘名稱選（例如 起床）"
+      }
     }
   },
-  "exec": { "runtime": "python", "entry": "scripts/alarm.py", "args": ["cancel"], "timeout_ms": 10000 },
+  "exec": {
+    "runtime": "python",
+    "entry": "scripts/alarm.py",
+    "args": [
+      "cancel"
+    ],
+    "timeout_ms": 10000
+  },
   "confirm": false,
   "long_running": false
 }

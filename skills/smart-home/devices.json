@@ -20,9 +20,9 @@
       "default_state": { "power": false, "value": 80 }
     },
     {
-      "id": "living_tv", "room": "客廳", "name": "電視", "aliases": ["TV"],
+      "id": "living_tv", "room": "客廳", "name": "電視", "aliases": ["TV", "電視機"],
       "type": "tv", "icon": "tv", "driver": "mock",
-      "value": { "label": "音量", "unit": "", "min": 0, "max": 100, "step": 1 },
+      "value": { "label": "音量", "unit": "", "min": 0, "max": 100, "step": 1, "nudge": 5 },
       "default_state": { "power": false, "value": 20 }
     },
     {

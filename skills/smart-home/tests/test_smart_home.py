@@ -183,5 +183,11 @@ def test_single_device_without_room(run_tool):
 
 
 def test_unitless_value_has_label(run_tool):
+    run = run_tool(SKILL_DIR, "home_device_set", {"room": "客廳", "device": "電視", "value": 25})
+    assert run.card["value"] == "音量 25"
+
+
+def test_power_only_headline_says_on(run_tool):
     run = run_tool(SKILL_DIR, "home_device_set", {"room": "客廳", "device": "電視", "power": True})
-    assert run.card["value"] == "音量 20"
+    assert run.card["value"] == "開啟"
+    assert any(a["label"] == "音量 20" for a in run.card["attrs"])

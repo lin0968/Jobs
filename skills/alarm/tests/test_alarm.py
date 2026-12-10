@@ -164,3 +164,15 @@ def test_cancel_all(run_tool):
     run = run_tool(SKILL_DIR, "alarm_cancel_all", {})
     assert run.card["value"] == "2 個"
     assert run_tool(SKILL_DIR, "alarm_list", {}).result["ok"] in (True, False)
+
+
+def test_same_time_ambiguity_and_all_matching(run_tool):
+    run_tool(SKILL_DIR, "alarm_set", {"time": "07:30", "day": "tomorrow", "label": "起床"})
+    run_tool(SKILL_DIR, "alarm_set", {"time": "07:30", "day": "tomorrow", "label": "運動"})
+    amb = run_tool(SKILL_DIR, "alarm_cancel", {"time": "07:30", "day": "tomorrow"})
+    assert not amb.result["ok"] and "要刪哪一個" in amb.result["error"]
+    one = run_tool(SKILL_DIR, "alarm_cancel", {"time": "07:30", "day": "tomorrow", "label": "運動"})
+    assert "運動" in one.card["caption"]
+    run_tool(SKILL_DIR, "alarm_set", {"time": "06:30", "day": "tomorrow"})
+    both = run_tool(SKILL_DIR, "alarm_cancel", {"day": "tomorrow", "all_matching": True})
+    assert both.card["value"] == "2 個"

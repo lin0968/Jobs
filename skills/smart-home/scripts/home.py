@@ -140,7 +140,7 @@ def state_text(dev: dict, state: dict | None) -> str:
     return "・".join(parts)
 
 
-def device_card(dev: dict, state: dict, confirmed: bool, summary: str) -> dict:
+def device_card(dev: dict, state: dict, confirmed: bool, summary: str, power_only: bool = False) -> dict:
     spec = dev.get("value") or {}
     card = {
         "kind": "device",
@@ -159,6 +159,11 @@ def device_card(dev: dict, state: dict, confirmed: bool, summary: str) -> dict:
             # 沒有單位的數字（電視「20」）看不出是什麼，前面加上名稱：「音量 20」
             card["value"] = f"{spec['label']} {card['value']}"
         attrs = []
+        if power_only and state.get("value") is not None:
+            # 「電視打開」：大字寫「開啟」，音量／亮度放小字（大字「音量 20」會被以為在調音量）
+            attrs.append({"icon": "generic", "label": f"{spec.get('label', '設定值')} {fmt_number(state['value'])}{spec.get('unit', '')}"})
+            card["value"] = "開啟"
+            card.pop("unit", None)
         if mode_label(dev, state.get("mode")):
             attrs.append({"icon": f"mode_{state['mode']}", "label": mode_label(dev, state["mode"])})
         attrs.extend(dev.get("extra_attrs") or [])
@@ -316,7 +321,8 @@ def set_one(registry: dict, store: StateStore, dev: dict, params: dict) -> tuple
         summary = f"已送出指令給{label}，但設備沒有回報，無法確認是否成功。"
         content = (f"指令已送出但未確認：{label} 期望狀態為 {described}，設備沒有回報。"
                    f"請告訴使用者「指令已送出」，不要說已設定完成。")
-    return content, device_card(dev, state, result.acknowledged, summary)
+    power_only = set(changes) == {"power"} and not params.get("adjust")
+    return content, device_card(dev, state, result.acknowledged, summary, power_only)
 
 
 def home_device_status(params: dict) -> dict:
