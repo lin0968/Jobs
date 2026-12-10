@@ -292,9 +292,19 @@ def set_one(registry: dict, store: StateStore, dev: dict, params: dict) -> tuple
         amount = params.get("amount")
         if amount is not None and (isinstance(amount, bool) or not isinstance(amount, (int, float)) or amount <= 0):
             raise ToolError("amount 必須是正數")
+        if amount is not None and (dev.get("value") or {}).get("unit") == "%" and amount < 5:
+            # 「暗一點」模型常填 amount=1，亮度只降 1% 看不出來：小於 5% 一律用預設的一級
+            amount = None
         changes["value"] = adjusted_value(dev, current, params["adjust"], amount)
     # 「調高 50 度」被限制在上限時要說出來，不可以只顯示「設定完成」
     clamp_note = ""
+    # 冷氣從關機打開、又沒指定溫度：上次留下的極端溫度（16°C）不要照用，改用預設溫度並說明
+    if (dev.get("type") == "ac" and changes.get("power") is True and not current.get("power")
+            and "value" not in changes and current.get("value") is not None
+            and not 20 <= current["value"] <= 28):
+        default_value = (dev.get("default_state") or {}).get("value", 26)
+        changes["value"] = default_value
+        clamp_note = f"上次的溫度 {fmt_number(current['value'])}°C 太極端，已用 {fmt_number(default_value)}°C 開機。"
     spec = dev.get("value") or {}
     if params.get("adjust") and params.get("amount") is not None and "value" in changes:
         base = current.get("value")

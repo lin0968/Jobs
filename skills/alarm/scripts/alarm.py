@@ -97,6 +97,8 @@ def period_word(hour: int) -> str:
         return "凌晨"
     if hour < 11:
         return "早上"
+    if hour < 12:
+        return "上午"  # 11:04 不是「中午」
     if hour < 13:
         return "中午"
     if hour < 18:
@@ -336,6 +338,20 @@ def find_cancel_target(alarms: list[dict], params: dict) -> dict:
             raise ToolError("找不到這個鬧鐘，它可能已經取消了")
         return target
     time_str = params.get("time")
+    label = params.get("label")
+    if isinstance(label, str) and label.strip() and not (isinstance(time_str, str) and time_str.strip()):
+        # 只說名稱（「刪掉泡牛奶的鬧鐘」）：用名稱找；已經響過的要講清楚，不要列出一堆無關的
+        name = label.strip()
+        named = _day_filter([a for a in upcoming if name in (a.get("label") or "")], params.get("day"), current)
+        if len(named) == 1:
+            return named[0]
+        if not named:
+            past = [a for a in alarms if name in (a.get("label") or "")]
+            if past:
+                raise ToolError(f"「{name}」的鬧鐘（{datetime.fromisoformat(past[-1]['at']):%H:%M}）時間已經過了，不用再刪")
+            raise ToolError(f"沒有叫「{name}」的鬧鐘")
+        names = "、".join(_spoken(a) for a in named)
+        raise ToolError(f"有 {len(named)} 個「{name}」的鬧鐘：{names}，要取消哪一個？")
     if isinstance(time_str, str) and time_str.strip():
         m = TIME_RE.match(time_str.strip())
         if not m:

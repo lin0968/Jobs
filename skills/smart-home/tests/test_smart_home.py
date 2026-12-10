@@ -191,3 +191,17 @@ def test_power_only_headline_says_on(run_tool):
     run = run_tool(SKILL_DIR, "home_device_set", {"room": "客廳", "device": "電視", "power": True})
     assert run.card["value"] == "開啟"
     assert any(a["label"] == "音量 20" for a in run.card["attrs"])
+
+
+def test_ac_power_on_resets_extreme_temperature(run_tool):
+    run_tool(SKILL_DIR, "home_device_set", {"room": "臥室", "device": "冷氣", "value": 16})
+    run_tool(SKILL_DIR, "home_device_set", {"room": "臥室", "device": "冷氣", "power": False})
+    run = run_tool(SKILL_DIR, "home_device_set", {"room": "臥室", "device": "冷氣", "power": True})
+    assert run.card["value"] == "27"
+    assert "太極端" in run.card["summary"]
+
+
+def test_tiny_percent_amount_uses_nudge(run_tool):
+    run_tool(SKILL_DIR, "home_device_set", {"room": "客廳", "device": "燈", "value": 70})
+    run = run_tool(SKILL_DIR, "home_device_set", {"room": "客廳", "device": "燈", "adjust": "down", "amount": 1})
+    assert run.card["value"] == "50"

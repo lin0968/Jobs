@@ -211,3 +211,12 @@ def test_shift_specific_alarm_by_label(run_tool):
     values = [i["label"] for i in listing.card["items"]]
     assert any("15:00" in v for v in values) and any("21:10" in v for v in values)
     assert listing.card["body"] == "共有 2 個鬧鐘"
+
+
+def test_cancel_by_label_only(run_tool):
+    run_tool(SKILL_DIR, "alarm_set", {"time": "15:00", "day": "tomorrow", "label": "泡牛奶"})
+    run_tool(SKILL_DIR, "alarm_set", {"time": "16:00", "day": "tomorrow", "label": "散步"})
+    run = run_tool(SKILL_DIR, "alarm_cancel", {"label": "泡牛奶"})
+    assert "泡牛奶" in run.card["caption"]
+    missing = run_tool(SKILL_DIR, "alarm_cancel", {"label": "洗澡"})
+    assert "沒有叫「洗澡」" in missing.result["error"]
