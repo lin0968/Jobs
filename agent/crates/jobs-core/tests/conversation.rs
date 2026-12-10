@@ -825,3 +825,24 @@ async fn confirm_by_voice_or_text() {
     );
     assert_eq!(f.ac_calls.load(Ordering::SeqCst), 1);
 }
+
+#[tokio::test]
+async fn interrupted_utterance_is_carried_over() {
+    // 前一句還在思考就送出下一句：前一句要交給下一輪，不可以默默不見
+    let mut f = fixture(caps(false, false));
+    f.mock.set_delay(Duration::from_millis(300));
+    f.mock.push_text("好").push_text("好");
+    f.conv.user_text("全部的燈關掉");
+    wait_phase(&mut f.rx, Phase::Thinking).await;
+    f.conv.user_text("明天七點叫我");
+    wait_phase(&mut f.rx, Phase::Responding).await;
+    let last = f.mock.requests().pop().unwrap();
+    assert!(
+        last.messages.iter().any(|m| m
+            .content
+            .as_deref()
+            .is_some_and(|c| c == "全部的燈關掉。明天七點叫我")),
+        "{:?}",
+        last.messages
+    );
+}

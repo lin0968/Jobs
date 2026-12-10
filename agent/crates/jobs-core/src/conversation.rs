@@ -78,6 +78,9 @@ struct State {
     /// 每次 phase 轉換加 1；計時器據此判斷是否仍有效。
     epoch: u64,
     turn: Option<TurnHandle>,
+    /// 還在思考就被下一句打斷的那句話：交給下一輪一起考慮，不要默默不見
+    /// （接手的 turn id, 那句話）：只給接手的那一輪，被取消的舊一輪不可以拿走
+    interrupted: Option<(u64, String)>,
     next_turn_id: u64,
     confirm: Option<PendingConfirm>,
     retry: Option<RetryInfo>,
@@ -179,6 +182,7 @@ impl Conversation {
                     caps: Capabilities::default(),
                     epoch: 0,
                     turn: None,
+                    interrupted: None,
                     next_turn_id: 1,
                     confirm: None,
                     retry: None,
@@ -508,10 +512,15 @@ impl Conversation {
     fn start_turn(&self, input: TurnInput) {
         let (turn_id, cancel) = {
             let mut st = self.lock();
+            // 前一句還在思考（工具還沒做完）就來了新的一句：記下前一句
+            let prev = (st.turn.is_some() && st.phase == Phase::Thinking)
+                .then(|| st.transcript.clone())
+                .flatten();
             self.inner.cancel_turn(&mut st);
             self.inner.stop_audio(&mut st);
             st.retry = None;
             let id = st.next_turn_id;
+            st.interrupted = prev.map(|p| (id, p));
             st.next_turn_id += 1;
             let cancel = CancellationToken::new();
             st.turn = Some(TurnHandle {
@@ -669,6 +678,26 @@ impl Conversation {
             }
             messages.extend(st.history.iter().flatten().cloned());
         }
+        let interrupted = {
+            let mut st = self.lock();
+            match st.interrupted.take() {
+                Some((id, prev)) if id == turn_id => Some(prev),
+                other => {
+                    st.interrupted = other;
+                    None
+                }
+            }
+        };
+        // 兩句併成一句交給模型（小模型會忽略系統提醒，但一句多件事處理得很好）；
+        // 後一句是「算了不要」時，併在一起模型也看得懂是取消
+        let text = match interrupted.filter(|p| p.trim() != text.trim()) {
+            Some(prev) => format!(
+                "{}。{}",
+                prev.trim().trim_end_matches(['。', '，', ',']),
+                text.trim()
+            ),
+            None => text,
+        };
         messages.push(ChatMessage::user(text.clone()));
         if let Some(note) = correction_note(&text) {
             messages.push(ChatMessage::system(note));
