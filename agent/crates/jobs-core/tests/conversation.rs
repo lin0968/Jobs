@@ -591,7 +591,7 @@ async fn claim_without_tool_is_retried_then_replaced() {
     let Some(Card::Speech { text }) = ui.conversation.card else {
         panic!("預期文字回答");
     };
-    assert!(text.contains("沒有做成"), "{text}");
+    assert!(text.contains("沒有處理好"), "{text}");
 }
 
 #[tokio::test]
@@ -698,11 +698,19 @@ async fn multiple_cards_answer_from_tool_results() {
     f.mock.push_text("鬧鐘設在 9 點。");
     f.conv.user_text("設兩個鬧鐘");
     let ui = wait_phase(&mut f.rx, Phase::Responding).await;
-    let Some(Card::Speech { text }) = ui.conversation.card else {
-        panic!("預期文字回答");
+    // 結果一件一列的清單卡，不採用模型自己寫的數字
+    let Some(Card::Info {
+        title,
+        items,
+        summary,
+        ..
+    }) = ui.conversation.card
+    else {
+        panic!("預期清單卡");
     };
-    assert!(!text.contains("9 點"), "{text}");
-    assert!(text.contains("；"), "{text}");
+    assert_eq!(title, "完成 2 件事");
+    assert_eq!(items.map(|i| i.len()), Some(2));
+    assert!(!summary.unwrap_or_default().contains("9 點"));
 }
 
 #[tokio::test]

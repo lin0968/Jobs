@@ -3,7 +3,7 @@
 use std::sync::Arc;
 
 use async_trait::async_trait;
-use jobs_protocol::Card;
+use jobs_protocol::{Card, InfoItem};
 use tokio_util::sync::CancellationToken;
 
 use crate::llm::{ChatMessage, ChatRequest, LlmProvider, ToolCall, ToolSpec};
@@ -140,7 +140,8 @@ const FACT_MARKERS: &[&str] = &["°C", "%", "降雨機率"];
 const CLAIM_NUDGE: &str = "（系統提醒）你剛才沒有成功呼叫任何工具，卻說事情已經做了、正在做，或講出了沒查過的數字。這是錯的：沒有呼叫工具就什麼都沒有發生，也沒有任何資料。請現在呼叫對應的工具去做或去查；如果工具失敗、沒有合適的工具或資訊不夠，就照實說做不到或反問使用者。";
 
 // 打字的人也會看到這句，不要用「聽」；說清楚沒有變更，請他換個說法
-const CLAIM_FALLBACK: &str = "抱歉，這次沒有做成，什麼都沒有變更。可以換個說法再說一次嗎？";
+const CLAIM_FALLBACK: &str =
+    "抱歉，這次沒有處理好，也沒有執行任何動作。可以換個說法，或一次說一件事嗎？";
 
 impl Default for ToolCallingLoop {
     fn default() -> Self {
@@ -267,6 +268,8 @@ impl AgentLoop for ToolCallingLoop {
             // 每張卡的文字都來自工具讀回的實際狀態；多件事都成功時直接用它們回答，
             // 不讓模型自己重寫數字（曾發生「調暗至 50%」但實際是 60%）
             let mut step_speech: Vec<String> = Vec::new();
+            // 多件事的結果一件一列（清單卡），比一大段文字容易看出哪件做了什麼
+            let mut step_items: Vec<InfoItem> = Vec::new();
             // 天氣、資訊卡是資料，使用者常在比較（「哪裡比較熱」）：要交回模型先講結論，不直接串起來念
             let mut step_only_actions = true;
             for call in &calls {
@@ -295,6 +298,28 @@ impl AgentLoop for ToolCallingLoop {
                         }
                         step_cards += 1;
                         step_speech.push(card.speech_text());
+                        match &card {
+                            Card::Device {
+                                room,
+                                device,
+                                value,
+                                unit,
+                                confirmed,
+                                ..
+                            } => step_items.push(InfoItem {
+                                label: format!("{room}{device}"),
+                                value: format!(
+                                    "{value}{}{}",
+                                    unit.as_deref().unwrap_or(""),
+                                    if *confirmed { "" } else { "（未確認）" }
+                                ),
+                            }),
+                            Card::QuickDone { title, value, .. } => step_items.push(InfoItem {
+                                label: title.clone(),
+                                value: value.clone(),
+                            }),
+                            _ => {}
+                        }
                         outcome.card = Some(card);
                     }
                 } else {
@@ -316,8 +341,18 @@ impl AgentLoop for ToolCallingLoop {
                     .filter(|s| !s.is_empty())
                     .collect::<Vec<_>>()
                     .join("；");
-                outcome.card = Some(Card::Speech {
-                    text: format!("{text}。"),
+                outcome.card = Some(if step_items.len() == step_cards {
+                    Card::Info {
+                        title: format!("完成 {step_cards} 件事"),
+                        body: String::new(),
+                        items: Some(step_items),
+                        // 細節已經一件一列在卡片上，下面的回答只講一句，不要重複一大段
+                        summary: Some(format!("好，{step_cards} 件事都做好了。")),
+                    }
+                } else {
+                    Card::Speech {
+                        text: format!("{text}。"),
+                    }
                 });
                 outcome.last_failure = None;
                 return Ok(outcome);
