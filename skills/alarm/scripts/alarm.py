@@ -192,11 +192,27 @@ def alarm_set(params: dict) -> dict:
         current_alarms = load_alarms()
         if not current_alarms:
             raise ToolError("目前沒有可以延後的鬧鐘")
-        latest = max(current_alarms, key=lambda a: a.get("created_at", ""))
-        at = datetime.fromisoformat(latest["at"]) + timedelta(minutes=shift)
+        # 「吃藥那個延後十分鐘」：用 target_time／target_day／target_label 指定是哪一個；沒指定就是剛剛設的
+        pick = {k[len("target_"):]: params[k] for k in ("target_time", "target_day", "target_label") if params.get(k)}
+        if pick and not pick.get("time"):
+            # 只說名稱（「吃藥那個」）：名稱符合的只有一個就是它，好幾個就請使用者說時間
+            named = [a for a in current_alarms if pick.get("label", "") in (a.get("label") or "")
+                     and datetime.fromisoformat(a["at"]) > now()]
+            named = _day_filter(named, pick.get("day"), now())
+            if len(named) != 1:
+                if not named:
+                    raise ToolError("找不到符合的鬧鐘")
+                names = "、".join(_spoken(a) + (f"（{a['label']}）" if a.get("label") else "") for a in named)
+                raise ToolError(f"有 {len(named)} 個符合的鬧鐘：{names}，要延後哪一個？")
+            target = named[0]
+        elif pick:
+            target = find_cancel_target(current_alarms, pick)
+        else:
+            target = max(current_alarms, key=lambda a: a.get("created_at", ""))
+        at = datetime.fromisoformat(target["at"]) + timedelta(minutes=shift)
         if at <= now():
             raise ToolError("提早之後的時間已經過了")
-        params = {**params, "replace": "latest"}
+        params = {**params, "replace": "id:" + target["id"]}
     elif in_minutes is not None:
         # 「十分鐘後」：由工具依現在時間換算，不讓模型自己算
         if isinstance(in_minutes, bool) or not isinstance(in_minutes, int) or not 1 <= in_minutes <= 24 * 60:
@@ -212,7 +228,14 @@ def alarm_set(params: dict) -> dict:
         at = resolve_at(time_str, day)
     alarms = load_alarms()
     replaced = None
-    if params.get("replace") == "latest" and alarms:
+    replace = params.get("replace")
+    if isinstance(replace, str) and replace.startswith("id:"):
+        replaced = next((a for a in alarms if a["id"] == replace[3:]), None)
+        if replaced:
+            alarms.remove(replaced)
+            if label is None:
+                label = replaced.get("label")
+    elif replace == "latest" and alarms:
         # 「改成二十分鐘後」：取代最近設定的那個，不要多出一個
         replaced = max(alarms, key=lambda a: a.get("created_at", ""))
         alarms.remove(replaced)

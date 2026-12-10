@@ -15,11 +15,11 @@ tags: [productivity, time]
   （「X 分鐘後提醒我」這類倒數計時目前沒有專用工具；請換算成時刻再用 `alarm_set`，並告訴使用者設在幾點。）
 - 查詢：「我設了哪些鬧鐘」。
 - 相對時間：「十分鐘後」「半小時後叫我」→ `alarm_set(in_minutes=10)`，不要自己換算成時刻。
-- 延後／提早剛剛那個：「再延後十分鐘」→ `alarm_set(shift_minutes=10)`（從原本鬧鐘時間推算）。
+- 延後／提早：「再延後十分鐘」→ `alarm_set(shift_minutes=10)`；指定哪一個用 `target_time`／`target_day`／`target_label`（「吃藥那個延後十分鐘」→ `target_label=吃藥`）。絕對不要用 `alarm_cancel` 延後。
 - 修改剛剛那個：「改成二十分鐘後」「延後到八點」→ `alarm_set(..., replace="latest")`，會取代最近設定的鬧鐘（沿用原本名稱），不會多出一個。
 - 一次取消好幾個：「明天那些不要了」「兩個都刪」→ `alarm_cancel_matching(label=... 或 day=...)`（一次呼叫、會跳確認卡；「嚇媽」符合嚇媽1～6）；只說「那個／一個」時用 `alarm_cancel`，同時間有好幾個時用 `label` 選或先問使用者，不可以自己一起刪。
 - 全部刪掉：`alarm_cancel_all`（工具設定 confirm，會先跳確認卡）。
-- 取消：直接呼叫 `alarm_cancel`，不必先列出。「取消明天六點半那個」→ `time=06:30, day=tomorrow`；「取消剛剛那個」→ `latest=true`；只有一個鬧鐘時可以不給參數。符合的不只一個時，工具會回報，再問使用者要哪一個。
+- 取消：直接呼叫 `alarm_cancel`（工具設定 confirm，會先跳確認卡），不必先列出。「取消明天六點半那個」→ `time=06:30, day=tomorrow`；「取消剛剛那個」→ `latest=true`；只有一個鬧鐘時可以不給參數。符合的不只一個時，工具會回報，再問使用者要哪一個。
 
 ## 工具
 

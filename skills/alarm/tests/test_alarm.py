@@ -200,3 +200,14 @@ def test_shift_latest_from_alarm_time(run_tool):
     assert run.card["title"] == "鬧鐘已改好"
     assert "休息" in run.card["caption"]
     assert run_tool(SKILL_DIR, "alarm_list", {}).card["body"] == "共有 1 個鬧鐘"
+
+
+def test_shift_specific_alarm_by_label(run_tool):
+    run_tool(SKILL_DIR, "alarm_set", {"time": "21:00", "day": "tomorrow", "label": "吃藥"})
+    run_tool(SKILL_DIR, "alarm_set", {"time": "15:00", "day": "tomorrow", "label": "散步"})
+    run = run_tool(SKILL_DIR, "alarm_set", {"shift_minutes": 10, "target_label": "吃藥"})
+    assert run.card["value"] == "21:10"
+    listing = run_tool(SKILL_DIR, "alarm_list", {})
+    values = [i["label"] for i in listing.card["items"]]
+    assert any("15:00" in v for v in values) and any("21:10" in v for v in values)
+    assert listing.card["body"] == "共有 2 個鬧鐘"

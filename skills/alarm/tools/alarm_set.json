@@ -1,7 +1,7 @@
 {
   "$schema": "../../schema/tool.schema.json",
   "name": "alarm_set",
-  "description": "設定一個單次鬧鐘。指定時刻用 time（24 小時制 HH:MM，例如「明天早上七點」→ time=07:00, day=tomorrow；「晚上七點半」→ 19:30）；「十分鐘後」「半小時後」這類相對時間改用 in_minutes（10、30），不要自己換算成時刻。「週五早上八點」→ day=fri；「下週一」→ day=next_mon。目前不支援重複鬧鐘：使用者說「每天」時，設最近一次，並明白告訴他目前只能設單次。「再延後十分鐘」「提早五分鐘」用 shift_minutes（從原本鬧鐘的時間推算）；「改成八點／改成二十分鐘後」修改剛剛那個鬧鐘時，設 replace=latest（會取代最近設定的那個，不會多出一個）。",
+  "description": "設定一個單次鬧鐘。指定時刻用 time（24 小時制 HH:MM，例如「明天早上七點」→ time=07:00, day=tomorrow；「晚上七點半」→ 19:30）；「十分鐘後」「半小時後」這類相對時間改用 in_minutes（10、30），不要自己換算成時刻。「週五早上八點」→ day=fri；「下週一」→ day=next_mon。目前不支援重複鬧鐘：使用者說「每天」時，設最近一次，並明白告訴他目前只能設單次。「延後／提早」任何一個鬧鐘都用 shift_minutes（從原本鬧鐘的時間推算，加 target_* 指定哪一個）；絕對不要用 alarm_cancel 來延後；「改成八點／改成二十分鐘後」修改剛剛那個鬧鐘時，設 replace=latest（會取代最近設定的那個，不會多出一個）。",
   "parameters": {
     "type": "object",
     "properties": {
@@ -36,7 +36,21 @@
         "type": "integer",
         "minimum": -720,
         "maximum": 720,
-        "description": "「再延後十分鐘」→ 10、「提早五分鐘」→ -5：把剛剛那個鬧鐘往後／往前推（自動取代），不要用 in_minutes"
+        "description": "「再延後十分鐘」→ 10、「提早五分鐘」→ -5：把某個鬧鐘往後／往前推（自動取代，不會刪掉）。指定哪一個用 target_time／target_day／target_label；沒指定就是剛剛設的那個"
+      },
+      "target_time": {
+        "type": "string",
+        "pattern": "^([01]?[0-9]|2[0-3]):[0-5][0-9]$",
+        "description": "搭配 shift_minutes：要延後的那個鬧鐘的時間"
+      },
+      "target_day": {
+        "type": "string",
+        "pattern": "^(today|tomorrow|[0-9]{4}-[0-9]{2}-[0-9]{2})$",
+        "description": "搭配 shift_minutes：要延後的那個鬧鐘是哪天"
+      },
+      "target_label": {
+        "type": "string",
+        "description": "搭配 shift_minutes：要延後的那個鬧鐘的名稱（例如 吃藥）"
       }
     }
   },

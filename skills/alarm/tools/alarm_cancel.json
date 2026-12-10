@@ -1,7 +1,7 @@
 {
   "$schema": "../../schema/tool.schema.json",
   "name": "alarm_cancel",
-  "description": "取消一個鬧鐘。使用者說時間（「取消明天六點半那個」）就給 time（和 day）；說「剛剛那個」就給 latest=true；只有一個鬧鐘時可以都不給。不必先列出鬧鐘。一次只取消一個；同時間有好幾個又沒說名稱時，工具會列出名稱，要先問使用者，不可以自己改成一起刪。使用者明說「兩個都刪／明天的全部」才用 alarm_cancel_matching；要刪掉全部時改用 alarm_cancel_all（會先確認）。",
+  "description": "取消一個鬧鐘。使用者說時間（「取消明天六點半那個」）就給 time（和 day）；說「剛剛那個」就給 latest=true；只有一個鬧鐘時可以都不給。不必先列出鬧鐘。一次只取消一個；同時間有好幾個又沒說名稱時，工具會列出名稱，要先問使用者，不可以自己改成一起刪。使用者明說「兩個都刪／明天的全部」才用 alarm_cancel_matching；要刪掉全部時改用 alarm_cancel_all（會先確認）。 只用在使用者要「刪掉／取消」時；「延後、提早、改時間」不要用這個。執行前會跳確認卡。",
   "parameters": {
     "type": "object",
     "properties": {
@@ -37,6 +37,7 @@
     ],
     "timeout_ms": 10000
   },
-  "confirm": false,
-  "long_running": false
+  "confirm": true,
+  "long_running": false,
+  "confirm_template": "確定要刪掉這個鬧鐘嗎？"
 }
