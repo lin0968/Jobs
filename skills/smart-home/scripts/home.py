@@ -155,6 +155,9 @@ def device_card(dev: dict, state: dict, confirmed: bool, summary: str) -> dict:
         card["value"] = fmt_number(state["value"]) if state.get("value") is not None else "開啟"
         if state.get("value") is not None and spec.get("unit"):
             card["unit"] = spec["unit"]
+        elif state.get("value") is not None and spec.get("label"):
+            # 沒有單位的數字（電視「20」）看不出是什麼，前面加上名稱：「音量 20」
+            card["value"] = f"{spec['label']} {card['value']}"
         attrs = []
         if mode_label(dev, state.get("mode")):
             attrs.append({"icon": f"mode_{state['mode']}", "label": mode_label(dev, state["mode"])})

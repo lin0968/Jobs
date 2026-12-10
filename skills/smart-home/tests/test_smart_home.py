@@ -180,3 +180,8 @@ def test_single_device_without_room(run_tool):
     run = run_tool(SKILL_DIR, "home_device_set", {"device": "電視", "power": False})
     assert run.result["ok"] is True
     assert run.card["room"] == "客廳"
+
+
+def test_unitless_value_has_label(run_tool):
+    run = run_tool(SKILL_DIR, "home_device_set", {"room": "客廳", "device": "電視", "power": True})
+    assert run.card["value"] == "音量 20"
