@@ -26,7 +26,7 @@ tags: [productivity, time]
 - `alarm_set(time, day?, label?)`
   - `time`：24 小時制 `HH:MM`。把口語換算好：「早上七點」→ `07:00`、「晚上七點半」→ `19:30`、「中午」→ `12:00`。
     使用者沒說上午或下午而且有歧義（例如「六點」）時，先問清楚。
-  - `day`：`today`、`tomorrow`、`day_after_tomorrow`（後天）或 `YYYY-MM-DD`；省略＝下一次出現的該時刻（現在 22:00 設 07:00 → 明天 07:00）。
+  - `day`：`today`、`tomorrow`、`day_after_tomorrow`（後天）、`in_N_days`（N 天後；「大後天」＝`in_3_days`）或 `YYYY-MM-DD`；省略＝下一次出現的該時刻（現在 22:00 設 07:00 → 明天 07:00）。
   - `label`：可選，例如「起床」「吃藥」。
   - 成功時畫面顯示 `quick_done` 卡（鬧鐘已設定／07:00／明天早上）。
 - `alarm_list()`：回傳未來的鬧鐘（含 `id`），畫面顯示 `info` 卡。

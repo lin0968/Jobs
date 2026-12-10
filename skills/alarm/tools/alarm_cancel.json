@@ -12,7 +12,7 @@
       },
       "day": {
         "type": "string",
-        "pattern": "^(today|tomorrow|day_after_tomorrow|[0-9]{4}-[0-9]{2}-[0-9]{2})$",
+        "pattern": "^(today|tomorrow|day_after_tomorrow|in_[0-9]{1,2}_days|[0-9]{4}-[0-9]{2}-[0-9]{2})$",
         "description": "可選：today、tomorrow 或 YYYY-MM-DD，同一時間有多個鬧鐘時用來區分"
       },
       "latest": {

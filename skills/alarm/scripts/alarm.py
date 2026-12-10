@@ -114,6 +114,8 @@ def day_word(d: date, today: date) -> str:
         return "明天"
     if delta == 2:
         return "後天"
+    if delta == 3:
+        return f"大後天（{d.month}月{d.day}日）"
     return f"{d.month}月{d.day}日（週{WEEKDAYS[d.weekday()]}）"
 
 
@@ -136,6 +138,7 @@ def after_midnight_tomorrow(at: datetime) -> bool:
 
 # ---------- 工具 ----------
 
+IN_DAYS_RE = re.compile(r"^in_([0-9]{1,2})_days$")
 DAY_CODES = ["mon", "tue", "wed", "thu", "fri", "sat", "sun"]
 
 
@@ -155,6 +158,9 @@ def resolve_at(time_str: str, day: str | None) -> datetime:
         target = today + timedelta(days=1)
     elif day == "day_after_tomorrow":
         target = today + timedelta(days=2)
+    elif IN_DAYS_RE.match(day):
+        # 「大後天」＝in_3_days、「五天後」＝in_5_days
+        target = today + timedelta(days=int(IN_DAYS_RE.match(day).group(1)))
     elif day.removeprefix("next_") in DAY_CODES:
         # 「週一」→ 最近的週一（今天是週一且時間還沒到就是今天）；「下週一」→ 下一週的週一
         wd = DAY_CODES.index(day.removeprefix("next_"))
@@ -172,7 +178,7 @@ def resolve_at(time_str: str, day: str | None) -> datetime:
         except ValueError as e:
             raise ToolError(f"日期不存在：{day}") from e
     else:
-        raise ToolError("day 必須是 today、tomorrow、day_after_tomorrow（後天）、mon～sun、next_mon～next_sun 或 YYYY-MM-DD")
+        raise ToolError("day 必須是 today、tomorrow、day_after_tomorrow（後天）、in_N_days（N 天後，大後天＝in_3_days）、mon～sun、next_mon～next_sun 或 YYYY-MM-DD")
     at = datetime.combine(target, datetime.min.time()).replace(hour=hour, minute=minute)
     if at <= current:
         raise ToolError(f"{day_word(target, today)} {hour:02d}:{minute:02d} 已經過了，請改設其他時間")
@@ -305,6 +311,8 @@ def _day_filter(hits: list[dict], day, current: datetime) -> list[dict]:
     today = current.date()
     want = {"today": today, "tomorrow": today + timedelta(days=1),
             "day_after_tomorrow": today + timedelta(days=2)}.get(day)
+    if want is None and IN_DAYS_RE.match(day):
+        want = today + timedelta(days=int(IN_DAYS_RE.match(day).group(1)))
     if want is None and DATE_RE.match(day):
         want = date.fromisoformat(day)
     return [a for a in hits if datetime.fromisoformat(a["at"]).date() == want]
@@ -368,14 +376,7 @@ def find_cancel_target(alarms: list[dict], params: dict) -> dict:
         if isinstance(label, str) and label.strip() and len(hits) > 1:
             named = [a for a in hits if label.strip() in (a.get("label") or "")]
             hits = named or hits
-        day = params.get("day")
-        if isinstance(day, str) and day:
-            today = current.date()
-            want = {"today": today, "tomorrow": today + timedelta(days=1),
-            "day_after_tomorrow": today + timedelta(days=2)}.get(day)
-            if want is None and DATE_RE.match(day):
-                want = date.fromisoformat(day)
-            hits = [a for a in hits if datetime.fromisoformat(a["at"]).date() == want]
+        hits = _day_filter(hits, params.get("day"), current)
         if not hits:
             raise ToolError(f"沒有 {hhmm} 的鬧鐘")
         if len(hits) > 1:

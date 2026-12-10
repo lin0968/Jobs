@@ -12,8 +12,8 @@
       },
       "day": {
         "type": "string",
-        "pattern": "^(today|tomorrow|day_after_tomorrow|(next_)?(mon|tue|wed|thu|fri|sat|sun)|[0-9]{4}-[0-9]{2}-[0-9]{2})$",
-        "description": "today、tomorrow、day_after_tomorrow（後天）、星期（mon～sun＝最近的那天，next_mon～next_sun＝下週那天）或日期 YYYY-MM-DD；省略時為下一次出現的該時間"
+        "pattern": "^(today|tomorrow|day_after_tomorrow|in_[0-9]{1,2}_days|(next_)?(mon|tue|wed|thu|fri|sat|sun)|[0-9]{4}-[0-9]{2}-[0-9]{2})$",
+        "description": "today、tomorrow、day_after_tomorrow（後天）、in_N_days（N 天後，大後天＝in_3_days）、星期（mon～sun＝最近的那天，next_mon～next_sun＝下週那天）或日期 YYYY-MM-DD；省略時為下一次出現的該時間"
       },
       "label": {
         "type": "string",
@@ -45,7 +45,7 @@
       },
       "target_day": {
         "type": "string",
-        "pattern": "^(today|tomorrow|day_after_tomorrow|[0-9]{4}-[0-9]{2}-[0-9]{2})$",
+        "pattern": "^(today|tomorrow|day_after_tomorrow|in_[0-9]{1,2}_days|[0-9]{4}-[0-9]{2}-[0-9]{2})$",
         "description": "搭配 shift_minutes：要延後的那個鬧鐘是哪天"
       },
       "target_label": {

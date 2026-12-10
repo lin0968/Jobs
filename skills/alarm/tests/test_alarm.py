@@ -231,3 +231,8 @@ def test_day_after_tomorrow(run_tool):
     run = run_tool(SKILL_DIR, "alarm_set", {"time": "07:00", "day": "day_after_tomorrow", "label": "叫我開店"})
     assert run.card["caption"].startswith("後天")
     assert run.card["caption"].endswith("・開店")
+
+
+def test_three_days_later(run_tool):
+    run = run_tool(SKILL_DIR, "alarm_set", {"time": "08:00", "day": "in_3_days"})
+    assert run.card["caption"].startswith("大後天")
