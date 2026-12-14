@@ -1,6 +1,6 @@
 /* eslint-disable */
 // 此檔由 `npm run gen:protocol` 自動產生，請勿手動修改。
-// 來源：protocol/schema/（9 個檔案）
+// 來源：protocol/schema/（11 個檔案）
 
 export type AuthReply =
   | {
@@ -408,3 +408,55 @@ export type SettingsChange =
       provider: ServiceProvider;
       type: "remove_service";
     };
+
+export type WakeAction =
+  | {
+      keyword: string;
+      type: "set_keyword";
+    }
+  | {
+      embedding: number[];
+      name: string;
+      slot: number;
+      type: "enroll";
+    }
+  | {
+      name: string;
+      slot: number;
+      type: "rename";
+    }
+  | {
+      slot: number;
+      type: "remove";
+    }
+  | {
+      embedding?: number[] | null;
+      keyword: string;
+      type: "verify";
+    };
+
+/**
+ * 所有變更與比對必須基於最新版本，避免多台裝置互相覆寫。
+ */
+export interface WakeRequest {
+  action: WakeAction;
+  revision: number;
+}
+
+/**
+ * 喚醒設定只公開聲紋的名稱與位置，不回傳聲紋向量。
+ */
+export interface WakeSettings {
+  keyword: string;
+  /**
+   * 僅在比對時回傳。只控制免持喚醒，不能用來登入。
+   */
+  matched?: boolean | null;
+  prints: VoiceSlot[];
+  revision: number;
+}
+
+export interface VoiceSlot {
+  name: string;
+  slot: number;
+}

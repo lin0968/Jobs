@@ -1,0 +1,54 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "WakeSettings",
+  "description": "喚醒設定只公開聲紋的名稱與位置，不回傳聲紋向量。",
+  "type": "object",
+  "properties": {
+    "keyword": {
+      "type": "string"
+    },
+    "matched": {
+      "description": "僅在比對時回傳。只控制免持喚醒，不能用來登入。",
+      "type": [
+        "boolean",
+        "null"
+      ]
+    },
+    "prints": {
+      "type": "array",
+      "items": {
+        "$ref": "#/definitions/VoiceSlot"
+      }
+    },
+    "revision": {
+      "type": "integer",
+      "format": "uint32",
+      "minimum": 0
+    }
+  },
+  "required": [
+    "keyword",
+    "revision",
+    "prints"
+  ],
+  "definitions": {
+    "VoiceSlot": {
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string"
+        },
+        "slot": {
+          "type": "integer",
+          "format": "uint8",
+          "maximum": 255,
+          "minimum": 0
+        }
+      },
+      "required": [
+        "slot",
+        "name"
+      ]
+    }
+  }
+}

@@ -4,3 +4,5 @@
 *.jpg binary
 *.wav binary
 *.pdf binary
+*.bin binary
+*.gz binary

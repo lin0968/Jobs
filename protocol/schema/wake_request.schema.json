@@ -1,0 +1,147 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "WakeRequest",
+  "description": "所有變更與比對必須基於最新版本，避免多台裝置互相覆寫。",
+  "type": "object",
+  "properties": {
+    "action": {
+      "$ref": "#/definitions/WakeAction"
+    },
+    "revision": {
+      "type": "integer",
+      "format": "uint32",
+      "minimum": 0
+    }
+  },
+  "additionalProperties": false,
+  "required": [
+    "revision",
+    "action"
+  ],
+  "definitions": {
+    "WakeAction": {
+      "oneOf": [
+        {
+          "type": "object",
+          "properties": {
+            "keyword": {
+              "type": "string"
+            },
+            "type": {
+              "type": "string",
+              "const": "set_keyword"
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "type",
+            "keyword"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "embedding": {
+              "type": "array",
+              "items": {
+                "type": "number",
+                "format": "float"
+              }
+            },
+            "name": {
+              "type": "string"
+            },
+            "slot": {
+              "type": "integer",
+              "format": "uint8",
+              "maximum": 255,
+              "minimum": 0
+            },
+            "type": {
+              "type": "string",
+              "const": "enroll"
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "type",
+            "slot",
+            "name",
+            "embedding"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "name": {
+              "type": "string"
+            },
+            "slot": {
+              "type": "integer",
+              "format": "uint8",
+              "maximum": 255,
+              "minimum": 0
+            },
+            "type": {
+              "type": "string",
+              "const": "rename"
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "type",
+            "slot",
+            "name"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "slot": {
+              "type": "integer",
+              "format": "uint8",
+              "maximum": 255,
+              "minimum": 0
+            },
+            "type": {
+              "type": "string",
+              "const": "remove"
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "type",
+            "slot"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "embedding": {
+              "type": [
+                "array",
+                "null"
+              ],
+              "items": {
+                "type": "number",
+                "format": "float"
+              }
+            },
+            "keyword": {
+              "type": "string"
+            },
+            "type": {
+              "type": "string",
+              "const": "verify"
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "type",
+            "keyword"
+          ]
+        }
+      ]
+    }
+  }
+}

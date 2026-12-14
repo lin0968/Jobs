@@ -1,0 +1,24 @@
+Ssun JOBS 語音喚醒資料 v1
+
+模型權重與發音詞典隨程式提供，執行時不從第三方下載。以下連結供查核來源。
+Zipformer 與 CAM++ 的原始權重未修改。使用 Apache License 2.0，見 LICENSE-APACHE.txt。
+推論用的 Sherpaw 0.3.0 由 web-ui/package-lock.json 鎖定，建置時將 WebAssembly 打包至本站。
+
+zipformer.bin 與 zipformer.json
+  原模型 pkufool / icefall-kws-zipformer-zh-en-3M-2025-12-20，FP32 chunk-16 left-64
+  https://modelscope.cn/models/pkufool/icefall-kws-zipformer-zh-en-3M-2025-12-20
+  https://huggingface.co/moeru-ai/sherpa-onnx-kws-zipformer-zh-en-3M-2025-12-20/tree/1770a4b22db32184c110ac43c601db17cc9c93f8/install/bin/wasm
+  preload.data 改名 zipformer.bin，SHA-256 4ca3ae0d147df1576fac87a4837f5a8959f4f87600a8306c57cc67eb8b40494d
+  preload.js.metadata 改名 zipformer.json，SHA-256 e7e223298765f02cdc868d8d1af52fd2c0da6aeef2a5af4122489fd7a8ed1e7b
+
+campplus.bin
+  原模型 3D-Speaker / iic speech_campplus_sv_zh_en_16k-common_advanced
+  https://modelscope.cn/models/iic/speech_campplus_sv_zh_en_16k-common_advanced
+  https://huggingface.co/moeru-ai/sherpaw-campplus-zh-en-advanced/tree/5fc23543ac94200ae77514cf1c40596c5d70f6e8/install/bin/wasm
+  preload.data 改名 campplus.bin，SHA-256 aa3cfc16963a10586a9393f5035d6d6b57e98d358b347f80c2a30bf4f00ceba2
+
+english.gz
+  CMU Pronouncing Dictionary，Carnegie Mellon University，授權與聲明見 LICENSE-CMUDICT.txt
+  https://github.com/cmusphinx/cmudict/blob/74790861f652b15e4ac49015a90074ad62a27690/cmudict.dict
+  取英文字母組成的詞條，移除行尾註解，以 gzip -9 -n 壓縮。
+  SHA-256 f99d49b45495095f13c7f1a4d40167425d3c9f61e53f97bed5849084db5b0d24

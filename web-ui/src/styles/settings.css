@@ -210,3 +210,81 @@
   .service-actions button { padding-inline: .4em; }
   .prefs .pref-actions button { padding-inline: .56em; }
 }
+
+/* 語音喚醒 */
+.wake-light, .standby-wake, .wake-switch, .wake-input, .voice-list li, .wake-title {
+  display: flex;
+  align-items: center;
+  gap: .62em;
+}
+.wake-light { font-size: .74em; color: #137568; }
+.standby-wake {
+  position: relative;
+  margin-top: calc(1.5 * var(--u));
+  color: #156358;
+  font-size: max(16px, calc(3.2 * var(--u)));
+  font-weight: 700;
+  max-width: 85%;
+  overflow-wrap: anywhere;
+}
+.wake p, .wake small { font-size: .88em; line-height: 1.55; }
+.wake-switch { justify-content: space-between; margin-bottom: .65em; }
+.wake-switch button {
+  min-width: 3.5em;
+  min-height: 44px;
+  border-radius: 99px;
+  padding: .3em;
+  background: #788ca6;
+  justify-content: flex-start;
+}
+.wake-switch button span {
+  width: 1.45em;
+  height: 1.45em;
+  min-height: 32px;
+  min-width: 32px;
+  border-radius: 50%;
+  background: white;
+  box-shadow: 0 .08em .3em #183f6f55;
+}
+.wake-switch button[aria-checked=true] { background: #2467c0; justify-content: flex-end; }
+.wake-title { font-size: 1.08em; font-weight: 700; margin-top: 1em; }
+.wake-title small { color: #275fa7; }
+.wake-input input { min-width: 0; padding-block: .45em; margin-block: .4em; }
+.wake-input button { flex: none; }
+.voice-list { list-style: none; padding: 0; margin: .5em 0 .8em; }
+.voice-list li { border-bottom: var(--line); padding: .5em 0; }
+.voice-list strong { flex: 1; min-width: 0; }
+.voice-number {
+  display: grid;
+  place-items: center;
+  width: 2em;
+  height: 2em;
+  border-radius: 50%;
+  color: var(--text-muted);
+  background: #e9eef6;
+  font-size: .95em;
+  font-weight: 700;
+}
+.voice-number[data-saved=true] { color: #146557; background: #d6f3eb; }
+.voice-edit { padding: 1em 0; margin: .6em 0; border-block: var(--line); }
+.pref-about a { color: #235da9; }
+.wake-meter { margin-top: 1em; color: #225fa9; }
+.wake-meter progress, .wake-meter meter {
+  display: block;
+  width: 100%;
+  height: 1em;
+  margin-top: .25em;
+  accent-color: #266ac7;
+}
+@container root (max-width: 520px) {
+  .prefs-nav button { min-width: 0; }
+  .wake-input, .voice-list li { gap: .4em; }
+  .voice-list button { padding-inline: .65em; }
+  .wake .pref-actions { flex-wrap: wrap; }
+  .statusbar__right:has(.wake-light) .statusbar__battery { display: none; }
+}
+@container root (max-width: 370px) {
+  .prefs-nav button { font-size: .82em; }
+  .voice-list button:not(.pref-icon) .icon { display: none; }
+  .voice-number { width: 1.7em; height: 1.7em; }
+}

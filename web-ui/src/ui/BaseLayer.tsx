@@ -1,6 +1,7 @@
 // 底層：待機（UI-02）、主畫面（UI-01）、功能頁（四大功能內頁不在本次範圍，僅佔位）。
 // 底層種類來自快照 base；點擊只送語意動作，畫面切換等 agent 回推新快照。
-import { useEffect, useRef } from "react";
+import { WakeContext } from "../wake/useWake";
+import { useContext, useEffect, useRef } from "react";
 import type { AppId, BaseState, UiAction, WeatherBrief } from "../protocol";
 import { fmtDate, fmtTime } from "../hooks/useClock";
 import { SettingsPage } from "./SettingsPage";
@@ -23,6 +24,7 @@ interface Props {
 }
 
 export function BaseLayer({ base, now, weather, offline, cameraStream, act }: Props) {
+  const wake = useContext(WakeContext);
   switch (base.kind) {
     case "standby":
       return (
@@ -46,6 +48,15 @@ export function BaseLayer({ base, now, weather, offline, cameraStream, act }: Pr
             <div className="standby__hint">
               <Icon name="apps" />
               點一下開啟應用程式
+            </div>
+          )}
+          {wake?.enabled && !offline && (
+            <div className="standby-wake">
+              <Icon name={wake.stage === "failed" ? "mic_off" : "mic"} />
+              {wake.stage === "listening" ? "說「" + wake.prefs?.keyword + "」喚醒" :
+                wake.stage === "checking" ? "正在確認喚醒" :
+                wake.stage === "failed" ? "喚醒已中斷，請檢查設定" :
+                wake.stage === "loading" ? "語音喚醒準備中…" : "語音喚醒已暫停"}
             </div>
           )}
           {weather && (

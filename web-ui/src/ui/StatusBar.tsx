@@ -1,5 +1,7 @@
 // 常駐狀態列（選稿每張都有）：品牌 Ssun｜時間、連線、電量、設定齒輪。
 // 連線圖示代表「與 agent（大腦）的連線」，不是 Wi-Fi 訊號強度。
+import { useContext } from "react";
+import { WakeContext } from "../wake/useWake";
 import type { BatteryInfo } from "../hooks/useBattery";
 import { fmtTime } from "../hooks/useClock";
 import type { LinkState } from "../view/model";
@@ -21,6 +23,7 @@ interface Props {
 }
 
 export function StatusBar(p: Props) {
+  const wake = useContext(WakeContext);
   const linkLabel =
     p.link === "online"
       ? p.modelOnline
@@ -43,6 +46,13 @@ export function StatusBar(p: Props) {
       </div>
       <div className="statusbar__right">
         <time className="statusbar__time">{fmtTime(p.now)}</time>
+        {!p.micOn && wake && (wake.stage === "listening" || wake.stage === "checking" || wake.stage === "recording") && (
+          <span className="wake-light" role="status"
+            aria-label={wake.stage === "recording" ? "聲紋錄製中" : "語音喚醒已啟用"}
+            title={wake.stage === "recording" ? "聲紋錄製中" : "請說「" + wake.prefs?.keyword + "」"}>
+            <Icon name="mic" />
+          </span>
+        )}
         {p.micOn && <Icon name="mic" className="statusbar__mic" />}
         {p.mediaProblem && (
           <span className="statusbar__problem" title={p.mediaProblem}>

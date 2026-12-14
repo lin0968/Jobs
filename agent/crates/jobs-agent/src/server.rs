@@ -141,6 +141,12 @@ pub fn router(state: Arc<AppState>) -> Router {
                 .put(auth::settings::update)
                 .layer(DefaultBodyLimit::max(16384)),
         )
+        .route(
+            "/wake",
+            get(auth::wake::read)
+                .post(auth::wake::change)
+                .layer(DefaultBodyLimit::max(16384)),
+        )
         .route("/ui", get(ui))
         .route(
             "/frames",

@@ -2,10 +2,12 @@ import { useContext, useEffect, useRef, useState } from "react";
 import { AccountContext } from "../auth/AuthGate";
 import { logout, memberFetch } from "../auth/session";
 import type { Gender, MemberSettings, ServiceProvider, SettingsChange } from "../protocol";
+import { WakePanel } from "../wake/WakePanel";
 import { Icon } from "./icons";
 
 const tabs = [
   { id: "profile", icon: "account", name: "個人資訊", short: "個人" },
+  { id: "wake", icon: "mic", name: "語音喚醒", short: "喚醒" },
   { id: "prompt", icon: "prompt", name: "系統提示詞", short: "提示詞" },
   { id: "services", icon: "link", name: "關聯帳號管理", short: "帳號" },
   { id: "about", icon: "info", name: "程式資訊", short: "關於" },
@@ -124,8 +126,10 @@ function About({ data }: { data: MemberSettings | null }) {
       <h3>免責聲明</h3>
       <p>AI 回答可能有誤或遺漏。涉及健康、金錢或安全時，請查證內容並諮詢專業人員。執行重要操作前，請先確認對象與內容。</p>
       <h3>資料與隱私</h3>
-      <p>文字與語音會送到伺服器處理，對話可能留存紀錄。提示詞和帳號備註會儲存在你的會員帳號下，請勿輸入密碼、驗證碼或其他機密資料。</p>
+      <p>對話文字與語音會送到伺服器處理，可能留存紀錄。喚醒前的收音留在裝置，只有錄製聲紋或偵測到喚醒詞需要比對時才會傳送聲紋特徵。提示詞和帳號備註會儲存在你的會員帳號下，請勿輸入密碼、驗證碼或其他機密資料。</p>
       <p>第三方服務的登入與訂閱由各平台管理。使用共用裝置時，離開前請分別登出。</p>
+      <h3>語音模型與授權</h3>
+      <p><a href="/wake/v1/NOTICE.txt" target="_blank" rel="noopener noreferrer">模型與詞典來源</a> · <a href="/wake/v1/LICENSE-APACHE.txt" target="_blank" rel="noopener noreferrer">Apache 2.0</a> · <a href="/wake/v1/LICENSE-CMUDICT.txt" target="_blank" rel="noopener noreferrer">CMUdict</a></p>
     </div>
   );
 }
@@ -206,13 +210,14 @@ export function SettingsPage() {
       <div className="prefs-panel" ref={panel}>
         <h2>{tabs.find((t) => t.id === tab)?.name}</h2>
         {!username && <p>展示模式未登入，無法讀取或修改會員資料。</p>}
-        {username && !data && !error && <p role="status">讀取中…</p>}
+        {tab !== "wake" && username && !data && !error && <p role="status">讀取中…</p>}
         {tab === "profile" && (
           <>
             {data && <Profile data={data} />}
             {username && <button type="button" className="pref-danger" onClick={logout}><Icon name="logout" />登出</button>}
           </>
         )}
+        {tab === "wake" && username && <WakePanel />}
         {tab === "prompt" && data && (
           <>
             <p>補充你希望 Ssun 怎麼回答。儲存後從下一次提問生效，留空使用預設設定。</p>
@@ -237,7 +242,7 @@ export function SettingsPage() {
         )}
         {tab === "services" && <Services data={data} busy={busy} save={save} />}
         {tab === "about" && <About data={data} />}
-        {error && <div className="pref-feedback pref-error" role="alert">{error}
+        {tab !== "wake" && error && <div className="pref-feedback pref-error" role="alert">{error}
           {!data && <button type="button" onClick={() => setRetry((n) => n + 1)}>重試</button>}
         </div>}
         <div className="pref-feedback" role="status">{busy ? "儲存中…" : notice}</div>

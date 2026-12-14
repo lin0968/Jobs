@@ -110,6 +110,8 @@ model-server（Python，預設 127.0.0.1:8001）或任何 OpenAI 相容雲端服
 | `POST /api/auth/logout` | 撤銷本次登入並斷開連線（`signed_out`） |
 | `GET /api/settings` | 目前會員的 `MemberSettings`（見 §5.2） |
 | `PUT /api/settings` | 傳入一項 `SettingsChange`，回傳更新後的 `MemberSettings` |
+| `GET /api/wake` | 目前會員的喚醒詞和聲紋欄位（§5.3） |
+| `POST /api/wake` | 修改喚醒設定或核對本次喚醒（§5.3） |
 | `GET /api/health` | `{ ok, agent_version, protocol, model_online }` |
 | `GET /api/ui?device_id=` | 目前 UiSnapshot（除錯用） |
 | `POST /api/frames?device_id=` | body 為 `image/jpeg`；鏡頭影格上傳 |
@@ -138,6 +140,20 @@ v2 的線上客戶端先登入，取得工作階段憑證，再開啟 WebSocket�
 - `save_service` 接受 `provider`（`apple_music`、`google` 或 `netflix`）和 `note`（可留空，單行最多 80 字）。每項服務保留一筆，重複儲存會更新備註。
 - `remove_service` 接受 `provider`，移除該服務的備註。此處只管理本人的清單，不處理外部平台授權或訂閱，也不把備註送給模型。
 
+### 5.3 語音喚醒
+
+`GET /api/wake` 和 `POST /api/wake` 使用 §5.1 的會員憑證，回覆 `WakeSettings` 包含 `keyword`（預設「賈維斯」）、`revision`（初始 0）和 `prints`（每筆只有 `slot`、`name`）。不回傳聲紋向量。POST 格式為 `WakeRequest`，包含 `revision` 與 `action`。成功修改後版本加一。舊版本回 409，客戶端需重新讀取，禁止用舊設定放行。
+
+| action.type | 其他欄位 | 行為 |
+|---|---|---|
+| `set_keyword` | `keyword` | 2 至 10 個中文字，或 1 至 4 個詞典內的英文單字（2 至 32 字元） |
+| `enroll` | `slot`、`name`、`embedding` | 儲存或取代第 1 至 3 格之一，名稱 1 至 20 字，特徵為 CAM++ 輸出的 192 維非零向量 |
+| `rename` | `slot`、`name` | 只修改該筆名稱 |
+| `remove` | `slot` | 刪除該筆聲紋。若全部刪除，只核對喚醒詞 |
+| `verify` | `keyword`、有聲紋時附 `embedding` | 僅此操作回傳 `matched`。詞相同且沒有聲紋，或詞相同且任一筆餘弦相似度達 0.53 時通過 |
+
+登入的主畫面瀏覽器依使用者選擇啟動前景偵測。Worker 在裝置內處理 16 kHz 單聲道音訊。待機與錄製期間不送 PCM。比對通過才送既有的 `ui_action: wake`，Agent 送 `capture` 後才傳對話語音。斷線、切到背景、播放回覆或對話進行中暫停偵測。觸控、打字和登入均不受聲紋限制。聲紋僅篩選免持觸發，不能阻擋錄音重播，亦非授權機制。
+
 ## 6. Agent → model-server（OpenAI 相容）
 
 | 端點 | 用途 |
@@ -153,7 +169,7 @@ agent 只依賴上列 OpenAI 相容端點，因此可直接把 base_url 換成 D
 
 ## 7. 實作補充（以 jobs-protocol 與 agent 的行為為準）
 
-- 匯出的 Schema 檔：`client_message`、`server_message`、`ui_snapshot`、`card`、`health_response`、`auth_request`、`auth_reply`、`member_settings`、`settings_change`（`*.schema.json`）。
+- 匯出的 Schema 檔：`client_message`、`server_message`、`ui_snapshot`、`card`、`health_response`、`auth_request`、`auth_reply`、`member_settings`、`settings_change`、`wake_settings`、`wake_request`（`*.schema.json`）。
 - 標 `?` 的欄位沒有值時省略；`transcript`、`card`、`status.weather`、`working.progress` 一律送出，沒有值時為 `null`。
 - `quick_done.value`、`device.value`、`items[].value` 一律以**字串**輸出（例如 `"26"`）。
 - `error` 訊息的 `code`：`protocol_mismatch`（送出後關閉連線）、`expected_hello`、`duplicate_hello`、`bad_message`、`unknown_stream`。

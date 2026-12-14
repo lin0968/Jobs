@@ -1,5 +1,6 @@
 //! 帳號儲存與登入工作階段。僅在阻塞執行緒上做 SQLite 與 Argon2id 運算。
 pub(crate) mod settings;
+pub(crate) mod wake;
 
 use std::collections::{HashMap, VecDeque};
 use std::path::Path;
@@ -211,7 +212,10 @@ impl Accounts {
              password_hash TEXT NOT NULL, created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP);
              CREATE TABLE IF NOT EXISTS account_settings (
              account_id TEXT PRIMARY KEY NOT NULL REFERENCES accounts(id) ON DELETE CASCADE,
-             system_prompt TEXT NOT NULL DEFAULT '', services TEXT NOT NULL DEFAULT '[]');"
+             system_prompt TEXT NOT NULL DEFAULT '', services TEXT NOT NULL DEFAULT '[]');
+             CREATE TABLE IF NOT EXISTS wake_settings (
+             account_id TEXT PRIMARY KEY NOT NULL REFERENCES accounts(id) ON DELETE CASCADE,
+             revision INTEGER NOT NULL, preferences TEXT NOT NULL);"
         )?;
         Ok(Self {
             db: Mutex::new(db),

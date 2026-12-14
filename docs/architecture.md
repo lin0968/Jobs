@@ -50,7 +50,7 @@
 
 ## 一段對話的資料流
 
-1. 使用者點球或說出喚醒詞 → `ui_action: wake` → agent 切到 `listening`，送 `capture{mic:true}`。
+1. 使用者點球，或啟用前景語音喚醒並通過關鍵詞與聲紋檢查（見 `docs/protocol.md` §5.3） → `ui_action: wake` → agent 切到 `listening`，送 `capture{mic:true}`。
 2. web-ui 上傳 PCM，VAD 判定說完 → `audio_end` → agent 呼叫 STT → `thinking`（字幕＝辨識結果）。
 3. Router 先比對規則（例如「回主畫面」），沒有符合的就交給 AgentLoop：LLM 加上工具呼叫。
 4. 工具若標註 `confirm` → `confirming`（UI-09）；標註 `long_running` → `working`（UI-12）；失敗 → `error`（UI-10）。

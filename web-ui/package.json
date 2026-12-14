@@ -14,7 +14,11 @@
     "gen:protocol": "node scripts/gen-protocol.mjs"
   },
   "dependencies": {
+    "@sherpaw/kws": "0.3.0",
+    "@sherpaw/preloader": "0.3.0",
+    "@sherpaw/speaker-identification": "0.3.0",
     "libphonenumber-js": "^1.13.18",
+    "pinyin-pro": "3.29.5",
     "react": "^18.3.1",
     "react-dom": "^18.3.1"
   },

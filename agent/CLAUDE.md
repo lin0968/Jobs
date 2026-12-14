@@ -48,7 +48,8 @@ cargo run -p jobs-protocol --bin export-schema
 
 ## 待辦
 
-- [ ] 喚醒詞（本機 KWS 或 web-ui 端偵測後送 `ui_action: wake`），以及人臉偵測喚醒
+- [x] web-ui 內建關鍵詞與聲紋模型。Agent 核對會員聲紋，通過後由 web-ui 送 `ui_action: wake`。
+- [ ] 人臉偵測喚醒
 - [ ] LLM 串流（SSE `stream: true`）：邊生成邊顯示字幕／分句 TTS，縮短首句延遲
 - [ ] STT 串流／伺服器端 VAD（目前依賴客戶端 `audio_end`）
 - [ ] 視覺工具：讀取 `Runtime::frames` 最新影格送多模態模型；需要時由 Conversation 送 `capture{camera:true}`

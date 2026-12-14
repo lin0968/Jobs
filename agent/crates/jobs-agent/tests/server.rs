@@ -667,3 +667,120 @@ async fn settings_are_private_and_apply_on_the_next_turn() {
         assert!(!system.contains("音樂專用"));
     }
 }
+
+#[tokio::test]
+async fn wake_word_and_three_private_voice_slots() {
+    let s = start().await;
+    let url = format!("http://{}/api/wake", s.addr);
+    assert_eq!(reqwest::get(&url).await.unwrap().status(), 401);
+    let first = member(s.addr).await;
+    let http = client(&first);
+    let send = |revision: u32, action: Value| {
+        http.post(&url)
+            .json(&json!({"revision":revision, "action":action}))
+    };
+    let defaults: Value = http.get(&url).send().await.unwrap().json().await.unwrap();
+    assert_eq!(
+        defaults,
+        json!({"revision":0,"keyword":"賈維斯","prints":[]})
+    );
+    let any = json!({"type":"verify","keyword":"賈維斯"});
+    let reply: Value = send(0, any.clone())
+        .send()
+        .await
+        .unwrap()
+        .json()
+        .await
+        .unwrap();
+    assert_eq!(reply["matched"], true);
+    for bad in [
+        json!({"type":"set_keyword","keyword":"!"}),
+        json!({"type":"enroll","slot":1,"name":"A","embedding":vec![0;192]}),
+        json!({"type":"enroll","slot":1,"name":"A","embedding":[1]}),
+        json!({"type":"enroll","slot":4,"name":"A","embedding":vec![1;192]}),
+        json!({"type":"enroll","slot":0,"name":"A","embedding":vec![1;192]}),
+        json!({"type":"rename","slot":1,"name":"A"}),
+        json!({"type":"verify","keyword":"賈維斯","account_id":"x"}),
+    ] {
+        assert_eq!(send(0, bad).send().await.unwrap().status(), 400);
+    }
+    let vector = |i: usize| {
+        let mut v = vec![0.; 192];
+        v[i] = 2.;
+        v
+    };
+    let enroll = |i: usize, slot: u32| json!({"type":"enroll","slot":slot,"name":format!("聲紋{slot}"),"embedding":vector(i)});
+    for slot in 1..=3 {
+        let r = send(slot - 1, enroll(slot as usize, slot))
+            .send()
+            .await
+            .unwrap();
+        assert_eq!(r.headers()["cache-control"], "no-store");
+        let data: Value = r.json().await.unwrap();
+        assert_eq!(data["prints"].as_array().unwrap().len(), slot as usize);
+        assert_eq!(data["prints"][0], json!({"slot":1,"name":"聲紋1"}));
+        assert!(!data.to_string().contains("vector"));
+    }
+    assert_eq!(send(0, any.clone()).send().await.unwrap().status(), 409);
+    let check = |i: usize| json!({"type":"verify","keyword":"賈維斯","embedding":vector(i)});
+    for (action, ok) in [(any, false), (check(3), true), (check(0), false)] {
+        let d: Value = send(3, action).send().await.unwrap().json().await.unwrap();
+        assert_eq!(d["matched"], ok);
+    }
+    let mut other = registration();
+    other["username"] = json!("SecondUser");
+    other["phone"] = json!("+14155552671");
+    other["email"] = json!("second@example.test");
+    auth(s.addr, other, 200).await;
+    let second = client(&sign_in(s.addr, "SecondUser", PASSWORD).await);
+    let unchanged: Value = second.get(&url).send().await.unwrap().json().await.unwrap();
+    assert_eq!(unchanged, defaults);
+    assert_eq!(send(3, enroll(0, 3)).send().await.unwrap().status(), 200);
+    for (i, ok) in [(0, true), (3, false)] {
+        let d: Value = send(4, check(i))
+            .send()
+            .await
+            .unwrap()
+            .json()
+            .await
+            .unwrap();
+        assert_eq!(d["matched"], ok);
+    }
+    let renamed: Value = send(4, json!({"type":"rename","slot":3,"name":"客廳"}))
+        .send()
+        .await
+        .unwrap()
+        .json()
+        .await
+        .unwrap();
+    assert_eq!(renamed["prints"][2]["name"], "客廳");
+    for slot in 1..=3 {
+        assert_eq!(
+            send(4 + slot, json!({"type":"remove","slot":slot}))
+                .send()
+                .await
+                .unwrap()
+                .status(),
+            200
+        );
+    }
+    assert_eq!(
+        send(8, json!({"type":"set_keyword","keyword":"小助手"}))
+            .send()
+            .await
+            .unwrap()
+            .status(),
+        200
+    );
+    for (word, ok) in [("賈維斯", false), ("小助手", true)] {
+        let d: Value = send(9, json!({"type":"verify","keyword":word}))
+            .send()
+            .await
+            .unwrap()
+            .json()
+            .await
+            .unwrap();
+        assert_eq!(d["matched"], ok);
+        assert_eq!(d["prints"], json!([]));
+    }
+}

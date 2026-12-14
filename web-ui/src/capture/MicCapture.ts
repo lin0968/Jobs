@@ -58,6 +58,7 @@ registerProcessor("ssun-tap", SsunTap);
 type AudioCtxCtor = typeof AudioContext;
 
 export class MicCapture {
+  private generation = 0;
   private stream: MediaStream | null = null;
   private ctx: AudioContext | null = null;
   private nodes: AudioNode[] = [];
@@ -73,10 +74,15 @@ export class MicCapture {
   async start(): Promise<void> {
     if (this.stream) return;
     assertMediaAvailable("麥克風");
+    const generation = ++this.generation;
     const stream = await navigator.mediaDevices.getUserMedia({
       audio: { channelCount: 1, echoCancellation: true, noiseSuppression: true, autoGainControl: true },
       video: false,
     });
+    if (generation !== this.generation) {
+      stream.getTracks().forEach((track) => track.stop());
+      return;
+    }
     this.stream = stream;
     try {
       const Ctor: AudioCtxCtor =
@@ -84,6 +90,7 @@ export class MicCapture {
       const ctx = new Ctor();
       this.ctx = ctx;
       if (ctx.state === "suspended") await ctx.resume().catch(() => undefined);
+      if (generation !== this.generation) return;
       this.downsampler = new Downsampler(ctx.sampleRate);
       const source = ctx.createMediaStreamSource(stream);
       // 接到靜音輸出，確保處理節點持續被驅動（部分瀏覽器不接 destination 不會執行）
@@ -98,6 +105,7 @@ export class MicCapture {
         } finally {
           URL.revokeObjectURL(url);
         }
+        if (generation !== this.generation) return;
         const node = new AudioWorkletNode(ctx, "ssun-tap", { numberOfInputs: 1, numberOfOutputs: 1, channelCount: 1 });
         node.port.onmessage = (ev: MessageEvent<Float32Array>) => this.feed(ev.data);
         source.connect(node);
@@ -117,7 +125,12 @@ export class MicCapture {
     }
   }
 
+  resume(): void {
+    if (this.ctx?.state === "suspended") void this.ctx.resume().catch(() => undefined);
+  }
+
   stop(): void {
+    this.generation++;
     for (const n of this.nodes) {
       try {
         n.disconnect();

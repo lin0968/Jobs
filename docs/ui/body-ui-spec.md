@@ -163,7 +163,7 @@ App（?role / ?demo）
 ├─ BodyApp                    腹部螢幕外殼
 │  ├─ StatusBar               品牌、時鐘、連線、電量、齒輪開啟獨立設定頁
 │  ├─ BaseLayer               standby / home / app（CameraPage 顯示鏡頭預覽或佔位客廳）
-│  │  └─ SettingsPage         個人資訊、系統提示詞、關聯帳號管理、程式資訊與免責聲明
+│  │  └─ SettingsPage         個人資訊、語音喚醒、系統提示詞、關聯帳號管理、程式資訊與免責聲明
 │  ├─ ConversationLayer       Expanded / Compact，依 Screen 組裝
 │  │  ├─ Orb                  variant: idle|listening|thinking|working|speaking|follow_up|success|question|warning|offline
 │  │  ├─ CaptionPill          字幕／回答膠囊
@@ -180,6 +180,7 @@ view/model.ts  toAppView(snapshot, link, offline) → { base, layer: { presentat
 
 | 觸控 | action | 附帶 |
 |---|---|---|
+| 前景喚醒詞與聲紋通過（若沒有聲紋，僅檢查喚醒詞） | `wake` | 見 protocol.md §5.3 |
 | 跟我說話、說話中／等待中的光球、浮動條光球 | `wake` | — |
 | 主畫面四宮格 | `open_app` | `app_id`：`camera`／`drive`／`docs`／`home_butler` |
 | 待機時鐘或空白處、功能頁左上角返回 | `go_home` | — |

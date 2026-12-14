@@ -99,6 +99,55 @@ pub enum SettingsChange {
     },
 }
 
+/// 喚醒設定只公開聲紋的名稱與位置，不回傳聲紋向量。
+#[derive(Serialize, Deserialize, JsonSchema)]
+pub struct WakeSettings {
+    pub keyword: String,
+    pub revision: u32,
+    pub prints: Vec<VoiceSlot>,
+    /// 僅在比對時回傳。只控制免持喚醒，不能用來登入。
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub matched: Option<bool>,
+}
+
+#[derive(Serialize, Deserialize, JsonSchema)]
+pub struct VoiceSlot {
+    pub slot: u8,
+    pub name: String,
+}
+
+/// 所有變更與比對必須基於最新版本，避免多台裝置互相覆寫。
+#[derive(Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct WakeRequest {
+    pub revision: u32,
+    pub action: WakeAction,
+}
+
+#[derive(Serialize, Deserialize, JsonSchema)]
+#[serde(tag = "type", rename_all = "snake_case", deny_unknown_fields)]
+pub enum WakeAction {
+    SetKeyword {
+        keyword: String,
+    },
+    Enroll {
+        slot: u8,
+        name: String,
+        embedding: Vec<f32>,
+    },
+    Rename {
+        slot: u8,
+        name: String,
+    },
+    Remove {
+        slot: u8,
+    },
+    Verify {
+        keyword: String,
+        embedding: Option<Vec<f32>>,
+    },
+}
+
 /// 已知的 app_id（base 為 `app` 時使用）。
 pub mod app_ids {
     /// 雲監視器

@@ -6,7 +6,7 @@ use std::path::PathBuf;
 
 use jobs_protocol::{
     AuthReply, AuthRequest, Card, ClientMessage, HealthResponse, MemberSettings, ServerMessage,
-    SettingsChange, UiSnapshot,
+    SettingsChange, UiSnapshot, WakeRequest, WakeSettings,
 };
 use schemars::{generate::SchemaSettings, JsonSchema};
 
@@ -26,6 +26,8 @@ fn main() -> std::io::Result<()> {
     };
     std::fs::create_dir_all(&out)?;
     let files = [
+        ("wake_settings.schema.json", schema_json::<WakeSettings>()),
+        ("wake_request.schema.json", schema_json::<WakeRequest>()),
         (
             "member_settings.schema.json",
             schema_json::<MemberSettings>(),

@@ -9,6 +9,7 @@ const AGENT = process.env.SSUN_AGENT ?? "http://localhost:8000";
 export default defineConfig({
   // 打包後由 agent 托管於根路徑 /
   base: "/",
+  worker: { format: "es" },
   plugins: [
     react(),
     VitePWA({

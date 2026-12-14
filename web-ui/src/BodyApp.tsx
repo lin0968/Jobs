@@ -1,5 +1,6 @@
 // 腹部螢幕（role=body）：狀態列＋底層＋對話層。畫面是快照的純函式（view/model.ts）。
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
+import { WakeContext, useWake } from "./wake/useWake";
 import { CONFIG } from "./config";
 import type { AgentApi } from "./connection/useAgent";
 import { useBattery, type BatteryInfo } from "./hooks/useBattery";
@@ -21,6 +22,7 @@ interface Props {
 }
 
 export function BodyApp({ api, fixedTime, demoBattery, overlay }: Props) {
+  const wake = useWake(api);
   const now = useClock(fixedTime);
   const realBattery = useBattery(!demoBattery);
   const battery = demoBattery ?? realBattery;
@@ -71,6 +73,7 @@ export function BodyApp({ api, fixedTime, demoBattery, overlay }: Props) {
   useHomeIdle(online && view.base.kind === "home" && !view.layer && !api.media.playing, () => act("go_standby"));
 
   return (
+    <WakeContext.Provider value={wake}>
     <main
       className={kbOpen ? "stage stage--kb" : "stage"}
       data-ui={label}
@@ -142,6 +145,7 @@ export function BodyApp({ api, fixedTime, demoBattery, overlay }: Props) {
 
       {overlay?.(label)}
     </main>
+    </WakeContext.Provider>
   );
 }
 

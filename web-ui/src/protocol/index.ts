@@ -4,4 +4,4 @@
 //   export * from "./generated";
 // 並保留 PROTOCOL_VERSION 常數（JSON Schema 不含常數）。
 export * from "./types";
-export type { AuthRequest, AuthReply, Gender, MemberSettings, SettingsChange, ServiceAccount, ServiceProvider } from "./generated";
+export type { AuthRequest, AuthReply, Gender, MemberSettings, WakeSettings, VoiceSlot, WakeRequest, WakeAction, SettingsChange, ServiceAccount, ServiceProvider } from "./generated";
