@@ -2,7 +2,6 @@
 //   ?role=body|face     角色（預設 body；face 為頭部螢幕）
 //   ?demo=1             demo 模式：不連 agent，用假快照展示（也可 ?demo=ui-09 直接跳到某畫面）
 //   ?debug=1            顯示文字輸入框與除錯資訊
-//   ?agent=host:port    指定 agent 位址（預設與網頁同源；開發時由 Vite 代理）
 //   ?clock=live         demo 模式下使用真實時間（預設固定 09:41，方便對照選稿）
 import type { Role } from "./protocol";
 
@@ -20,7 +19,6 @@ export const CONFIG = {
   /** ?demo=ui-09 → 初始畫面 */
   demoScreen: demoParam && demoParam !== "1" ? demoParam : null,
   debug: params.get("debug") === "1",
-  agentHost: params.get("agent"),
   liveClock: params.get("clock") === "live",
 } as const;
 
@@ -38,13 +36,13 @@ export const TIMING = {
 /** WebSocket 位址：預設同源 /ws（https → wss） */
 export function wsUrl(): string {
   const secure = location.protocol === "https:";
-  const host = CONFIG.agentHost ?? location.host;
+  const host = location.host;
   return `${secure ? "wss" : "ws"}://${host}/ws`;
 }
 
 /** HTTP 位址：agent 回傳的相對路徑（/api/...）轉成完整網址 */
 export function httpUrl(path: string): string {
-  if (/^https?:\/\//.test(path)) return path;
-  const base = CONFIG.agentHost ? `${location.protocol}//${CONFIG.agentHost}` : location.origin;
-  return new URL(path, base).toString();
+  const url = new URL(path, location.origin);
+  if (url.origin !== location.origin) throw new Error("只允許同源的會員連線");
+  return url.toString();
 }

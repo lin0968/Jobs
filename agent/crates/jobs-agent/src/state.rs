@@ -7,6 +7,7 @@ use jobs_core::{Conversation, Runtime};
 use jobs_protocol::Capabilities;
 use tokio_util::sync::CancellationToken;
 
+use crate::auth::Accounts;
 use crate::config::Config;
 use crate::supervisor::Supervisor;
 
@@ -17,6 +18,7 @@ struct DeviceEntry {
 
 /// axum 的共用狀態。
 pub struct AppState {
+    pub(crate) accounts: Accounts,
     pub config: Arc<Config>,
     pub runtime: Arc<Runtime>,
     pub supervisor: Arc<Supervisor>,
@@ -30,14 +32,15 @@ impl AppState {
         config: Arc<Config>,
         runtime: Arc<Runtime>,
         supervisor: Arc<Supervisor>,
-    ) -> Arc<Self> {
-        Arc::new(Self {
+    ) -> anyhow::Result<Arc<Self>> {
+        Ok(Arc::new(Self {
+            accounts: Accounts::open(&config.data_dir)?,
             config,
             runtime,
             supervisor,
             shutdown: CancellationToken::new(),
             devices: Mutex::new(HashMap::new()),
-        })
+        }))
     }
 
     /// 裝置連線：取得（或建立）該裝置的 Conversation。

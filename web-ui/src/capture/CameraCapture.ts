@@ -1,5 +1,6 @@
 // 鏡頭擷取：依間隔把影格畫到 canvas → JPEG → POST /api/frames?device_id=
 // 上一張還在上傳時跳過本次，避免網路慢時堆積。
+import { memberFetch } from "../auth/session";
 import { httpUrl } from "../config";
 import { assertMediaAvailable } from "./MicCapture";
 
@@ -66,7 +67,7 @@ export class CameraCapture {
     if (!blob) return;
     this.uploading = true;
     try {
-      await fetch(httpUrl(`/api/frames?device_id=${encodeURIComponent(this.deviceId)}`), {
+      await memberFetch(httpUrl(`/api/frames?device_id=${encodeURIComponent(this.deviceId)}`), {
         method: "POST",
         headers: { "Content-Type": "image/jpeg" },
         body: blob,

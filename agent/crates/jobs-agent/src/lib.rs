@@ -2,6 +2,7 @@
 //!
 //! 核心邏輯在平台無關的 `jobs-core`；本 crate 只負責桌面／伺服器環境的外殼。
 
+mod auth;
 pub mod config;
 pub mod server;
 pub mod state;

@@ -1,4 +1,5 @@
 // 進入點：依 ?role 與 ?demo 選擇連線方式與畫面。
+import { AuthGate } from "./auth/AuthGate";
 import { CONFIG } from "./config";
 import { useAgent } from "./connection/useAgent";
 import { DemoPanel } from "./demo/DemoPanel";
@@ -9,7 +10,7 @@ import { BodyApp } from "./BodyApp";
 
 export default function App() {
   useWakeLock();
-  return CONFIG.demo ? <DemoApp /> : <LiveApp />;
+  return CONFIG.demo ? <DemoApp /> : <AuthGate><LiveApp /></AuthGate>;
 }
 
 function LiveApp() {

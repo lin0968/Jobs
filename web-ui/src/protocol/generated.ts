@@ -1,6 +1,59 @@
 /* eslint-disable */
 // 此檔由 `npm run gen:protocol` 自動產生，請勿手動修改。
-// 來源：protocol/schema/（5 個檔案）
+// 來源：protocol/schema/（7 個檔案）
+
+export type AuthReply =
+  | {
+      token: string;
+      type: "signed_in";
+      username: string;
+    }
+  | {
+      type: "session";
+      username: string;
+    }
+  | {
+      type: "registered";
+    }
+  | {
+      type: "password_reset";
+    }
+  | {
+      type: "signed_out";
+    }
+  | {
+      message: string;
+      type: "error";
+    };
+
+/**
+ * 帳號操作。密碼只出現在請求本文，禁止記錄或放入對話。
+ */
+export type AuthRequest =
+  | {
+      age: number;
+      confirm_password: string;
+      email: string;
+      gender: Gender;
+      password: string;
+      phone: string;
+      type: "register";
+      username: string;
+    }
+  | {
+      identifier: string;
+      password: string;
+      type: "login";
+    }
+  | {
+      confirm_password: string;
+      email: string;
+      password: string;
+      type: "reset_password";
+      username: string;
+    };
+
+export type Gender = "female" | "male" | "other" | "undisclosed";
 
 /**
  * 對話卡片（以 `kind` 區分）。

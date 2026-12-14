@@ -118,6 +118,12 @@ const LINE: Record<string, ReactNode> = {
       <path d="M12 10.5v3.5M9.6 12.2a3.4 3.4 0 1 0 4.8 0" />
     </>
   ),
+  account: <><circle cx="12" cy="7.5" r="4" /><path d="M4 21v-1a8 6 0 0 1 16 0v1" /></>,
+  mail: <><rect x="2.5" y="5" width="19" height="14" rx="3" /><path d="m4 7 8 6 8-6" /></>,
+  eye: <><path d="M2 12s3.4-7 10-7 10 7 10 7-3.4 7-10 7S2 12 2 12Z" /><circle cx="12" cy="12" r="3" /></>,
+  eye_off: <path d="m3 3 18 18M9.8 5.2Q17 4 22 12q-1 2-3 4M6 7Q3 9 2 12q4 8 14 6m-6-8a3 3 0 0 0 4 4" />,
+  arrow_right: <path d="M4 12h16m-7-7 7 7-7 7" />,
+  logout: <path d="M10 4H5a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h5m-1-8h12m-5-5 5 5-5 5" />,
   lock: (
     <>
       <rect x="5" y="10.5" width="14" height="10" rx="2.5" />

@@ -1,6 +1,8 @@
 // 常駐狀態列（選稿每張都有）：品牌 Ssun｜時間、連線、電量、設定齒輪。
 // 連線圖示代表「與 agent（大腦）的連線」，不是 Wi-Fi 訊號強度。
-import { useEffect, useState } from "react";
+import { AccountContext } from "../auth/AuthGate";
+import { logout } from "../auth/session";
+import { useContext, useEffect, useState } from "react";
 import type { BatteryInfo } from "../hooks/useBattery";
 import { fmtTime } from "../hooks/useClock";
 import type { LinkState } from "../view/model";
@@ -26,6 +28,7 @@ interface Props {
 }
 
 export function StatusBar(p: Props) {
+  const username = useContext(AccountContext);
   const [menu, setMenu] = useState(false);
   // 點選單外面、按 Esc 都要能關掉選單（不要一直蓋在確認卡上）
   useEffect(() => {
@@ -115,6 +118,11 @@ export function StatusBar(p: Props) {
           <button type="button" role="menuitem" onClick={() => (setMenu(false), p.onGoStandby())}>
             <Icon name="alarm" /> 回到時鐘
           </button>
+          {username && (
+            <button type="button" role="menuitem" onClick={logout}>
+              <Icon name="logout" /> 登出 <span className="account-name">{username}</span>
+            </button>
+          )}
         </div>
       )}
     </header>

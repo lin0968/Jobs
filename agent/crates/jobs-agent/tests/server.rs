@@ -70,7 +70,7 @@ async fn start() -> Server {
     let mock = Arc::new(MockProvider::new());
     let rt = build_runtime_with(&cfg, mock.clone(), Some(mock.clone())).unwrap();
     assert!(rt.tools.get("demo_alarm").is_some(), "應載入 python 工具");
-    let state = AppState::new(Arc::new(cfg), rt.clone(), Supervisor::new(vec![]));
+    let state = AppState::new(Arc::new(cfg), rt.clone(), Supervisor::new(vec![])).unwrap();
     let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
     let addr = listener.local_addr().unwrap();
     tokio::spawn(async move {
@@ -84,11 +84,62 @@ async fn start() -> Server {
     }
 }
 
-async fn connect(addr: SocketAddr) -> Ws {
-    let (ws, _) = tokio_tungstenite::connect_async(format!("ws://{addr}/ws"))
+const PASSWORD: &str = "Example-Test-Only-29";
+
+fn registration() -> Value {
+    json!({"type":"register","username":"Tester","email":"dev@example.test",
+            "phone":"+886912345678","gender":"undisclosed","age":25,
+            "password":PASSWORD,"confirm_password":PASSWORD})
+}
+
+async fn auth(addr: SocketAddr, body: Value, expected: u16) -> Value {
+    let res = reqwest::Client::new()
+        .post(format!("http://{addr}/api/auth"))
+        .json(&body)
+        .send()
         .await
         .unwrap();
-    ws
+    assert_eq!(res.status(), expected);
+    assert_eq!(res.headers()["cache-control"], "no-store");
+    res.json().await.unwrap()
+}
+
+async fn sign_in(addr: SocketAddr, identifier: &str, password: &str) -> String {
+    let reply = auth(
+        addr,
+        json!({"type":"login","identifier":identifier,"password":password}),
+        200,
+    )
+    .await;
+    reply["token"].as_str().unwrap().to_string()
+}
+
+async fn member(addr: SocketAddr) -> String {
+    auth(addr, registration(), 200).await;
+    sign_in(addr, "Tester", PASSWORD).await
+}
+
+fn client(token: &str) -> reqwest::Client {
+    let mut headers = reqwest::header::HeaderMap::new();
+    headers.insert("x-jobs-session", token.parse().unwrap());
+    reqwest::Client::builder()
+        .default_headers(headers)
+        .build()
+        .unwrap()
+}
+
+async fn connect_as(addr: SocketAddr, token: &str) -> Ws {
+    use tokio_tungstenite::tungstenite::client::IntoClientRequest;
+    let mut req = format!("ws://{addr}/ws").into_client_request().unwrap();
+    req.headers_mut().insert(
+        "sec-websocket-protocol",
+        format!("jobs-v2, session.{token}").parse().unwrap(),
+    );
+    tokio_tungstenite::connect_async(req).await.unwrap().0
+}
+
+async fn connect(addr: SocketAddr) -> Ws {
+    connect_as(addr, &member(addr).await).await
 }
 
 async fn send(ws: &mut Ws, v: Value) {
@@ -263,7 +314,7 @@ async fn audio_stream_goes_to_stt() {
 #[tokio::test]
 async fn http_endpoints() {
     let s = start().await;
-    let http = reqwest::Client::new();
+    let http = client(&member(s.addr).await);
     let base = format!("http://{}", s.addr);
     let health: Value = http
         .get(format!("{base}/api/health"))
@@ -299,7 +350,10 @@ async fn http_endpoints() {
         .await
         .unwrap();
     assert_eq!(r.status(), 204);
-    assert_eq!(s.rt.frames.latest("cam-1").unwrap().jpeg.len(), 4);
+    let devices = s.rt.frames.devices();
+    assert_eq!(devices.len(), 1);
+    assert!(devices[0].ends_with(":cam-1"));
+    assert_eq!(s.rt.frames.latest(&devices[0]).unwrap().jpeg.len(), 4);
 
     let ui: Value = http
         .get(format!("{base}/api/ui?device_id=none"))
@@ -353,4 +407,165 @@ async fn http_endpoints() {
         .await
         .unwrap();
     assert!(page.contains("Ssun JOBS agent"));
+}
+
+#[tokio::test]
+async fn accounts_unique_normalized_and_private() {
+    let s = start().await;
+    let url = format!("http://{}/api", s.addr);
+    assert_eq!(
+        reqwest::get(format!("{url}/ui")).await.unwrap().status(),
+        401
+    );
+    assert!(
+        tokio_tungstenite::connect_async(format!("ws://{}/ws", s.addr))
+            .await
+            .is_err()
+    );
+    for (field, bad) in [
+        ("age", json!(0)),
+        ("age", json!(121)),
+        ("phone", json!("+8861")),
+        ("username", json!("+1234")),
+        ("email", json!("no-domain")),
+        ("confirm_password", json!("oops")),
+    ] {
+        let mut data = registration();
+        data[field] = bad;
+        auth(s.addr, data, 400).await;
+    }
+    let a = member(s.addr).await;
+    let mut other = registration();
+    other["username"] = json!("Second");
+    other["email"] = json!("second@example.test");
+    other["phone"] = json!("+14155552671");
+    for (field, value) in [
+        ("username", "tESter"),
+        ("email", "DEV@EXAMPLE.TEST"),
+        ("phone", "+886912345678"),
+    ] {
+        let mut duplicate = other.clone();
+        duplicate[field] = json!(value);
+        auth(s.addr, duplicate, 409).await;
+    }
+    auth(s.addr, other, 200).await;
+    let b = sign_in(s.addr, "+14155552671", PASSWORD).await;
+    let mut first = connect_as(s.addr, &a).await;
+    let mut second = connect_as(s.addr, &b).await;
+    for sock in [&mut first, &mut second] {
+        let mut request = hello("shared", PROTOCOL_VERSION, false);
+        request["capabilities"]["speaker"] = json!(true);
+        send(sock, request).await;
+    }
+    let Some(ServerMessage::Welcome {
+        session_id: first_id,
+        ..
+    }) = recv(&mut first).await
+    else {
+        panic!()
+    };
+    let Some(ServerMessage::Welcome {
+        session_id: second_id,
+        ..
+    }) = recv(&mut second).await
+    else {
+        panic!()
+    };
+    assert_ne!(first_id, second_id);
+    s.mock.push_text("你好！");
+    send(&mut first, json!({"type":"user_text","text":"嗨"})).await;
+    let audio_url = loop {
+        if let ServerMessage::PlayAudio { url, .. } = recv(&mut first).await.unwrap() {
+            break format!("http://{}{url}", s.addr);
+        }
+    };
+    assert_eq!(
+        client(&a).get(&audio_url).send().await.unwrap().status(),
+        200
+    );
+    assert_eq!(
+        client(&b).get(&audio_url).send().await.unwrap().status(),
+        404
+    );
+    let session: Value = client(&a)
+        .get(format!("{url}/auth/session"))
+        .send()
+        .await
+        .unwrap()
+        .json()
+        .await
+        .unwrap();
+    assert_eq!(session, json!({"type":"session","username":"Tester"}));
+    assert_eq!(
+        client(&a)
+            .post(format!("{url}/auth/logout"))
+            .send()
+            .await
+            .unwrap()
+            .status(),
+        200
+    );
+    assert_eq!(
+        client(&a)
+            .get(format!("{url}/skills"))
+            .send()
+            .await
+            .unwrap()
+            .status(),
+        401
+    );
+    assert_eq!(
+        client(&b)
+            .get(format!("{url}/skills"))
+            .send()
+            .await
+            .unwrap()
+            .status(),
+        200
+    );
+}
+
+#[tokio::test]
+async fn reset_requires_matching_pair_and_revokes_all_sessions() {
+    let s = start().await;
+    let a = member(s.addr).await;
+    let b = sign_in(s.addr, " DEV@example.test ", PASSWORD).await;
+    let c = sign_in(s.addr, "+886912345678", PASSWORD).await;
+    let mut ws = connect_as(s.addr, &b).await;
+    send(&mut ws, hello("phone", PROTOCOL_VERSION, false)).await;
+    assert!(matches!(
+        recv(&mut ws).await,
+        Some(ServerMessage::Welcome { .. })
+    ));
+    let new_pass = "Example-New-Password-28";
+    let mut reset = json!({"type":"reset_password","username":"TESTER","email":"wrong@example.test","password":new_pass,"confirm_password":new_pass});
+    auth(s.addr, reset.clone(), 400).await;
+    reset["email"] = json!("dev@example.test");
+    auth(s.addr, reset, 200).await;
+    for token in [&a, &b, &c] {
+        let status = client(token)
+            .get(format!("http://{}/api/auth/session", s.addr))
+            .send()
+            .await
+            .unwrap()
+            .status();
+        assert_eq!(status, 401);
+    }
+    assert!(
+        matches!(recv(&mut ws).await,Some(ServerMessage::Error{code,..}) if code=="session_expired")
+    );
+    assert!(recv(&mut ws).await.is_none());
+    auth(
+        s.addr,
+        json!({"type":"login","identifier":"tester","password":PASSWORD}),
+        401,
+    )
+    .await;
+    sign_in(s.addr, "tester", new_pass).await;
+    let db = rusqlite::Connection::open(s._tmp.path().join("data/accounts.sqlite3")).unwrap();
+    let hash: String = db
+        .query_row("SELECT password_hash FROM accounts", [], |r| r.get(0))
+        .unwrap();
+    assert!(hash.starts_with("$argon2id$"));
+    assert!(!hash.contains(new_pass));
 }

@@ -4,19 +4,19 @@ use std::collections::HashMap;
 use std::sync::Arc;
 use std::time::Duration;
 
+use crate::auth::{self, Session};
 use axum::body::Bytes;
 use axum::extract::{DefaultBodyLimit, Path, Query, State};
 use axum::http::{header, StatusCode};
 use axum::response::{Html, IntoResponse, Response};
 use axum::routing::{any, get, post};
-use axum::{Json, Router};
+use axum::{middleware, Extension, Json, Router};
 use jobs_core::{
     BuiltinsPlugin, JsonlSessionLog, LlmProvider, OpenAiCompatConfig, OpenAiCompatProvider,
     Runtime, RuntimeBuilder, SkillLoader, SkillsPlugin, SpeechProvider, ToolCallingLoop,
 };
 use jobs_protocol::{HealthResponse, UiSnapshot, PROTOCOL_VERSION};
 use serde_json::json;
-use tower_http::cors::CorsLayer;
 use tower_http::services::{ServeDir, ServeFile};
 use tower_http::trace::TraceLayer;
 
@@ -133,7 +133,8 @@ pub fn build_runtime_with(
 /// 建立 axum Router。
 pub fn router(state: Arc<AppState>) -> Router {
     let api = Router::new()
-        .route("/health", get(health))
+        .route("/auth/session", get(auth::current))
+        .route("/auth/logout", post(auth::logout))
         .route("/ui", get(ui))
         .route(
             "/frames",
@@ -149,16 +150,27 @@ pub fn router(state: Arc<AppState>) -> Router {
     let index = web_root.join("index.html");
     let app = Router::new()
         .route("/ws", get(ws_handler))
-        .nest("/api", api);
+        .nest("/api", api)
+        .route_layer(middleware::from_fn_with_state(state.clone(), auth::require))
+        .route("/api/health", get(health))
+        .route(
+            "/api/auth",
+            post(auth::submit).layer(DefaultBodyLimit::max(8192)),
+        )
+        .layer(middleware::map_response(|mut response: Response| async {
+            response.headers_mut().insert(
+                header::CACHE_CONTROL,
+                header::HeaderValue::from_static("no-store"),
+            );
+            response
+        }));
     let app = if index.is_file() {
         app.fallback_service(ServeDir::new(&web_root).fallback(ServeFile::new(index)))
     } else {
         tracing::warn!(dir = %web_root.display(), "找不到 web-ui 靜態檔，改顯示說明頁");
         app.fallback(placeholder)
     };
-    app.layer(CorsLayer::permissive())
-        .layer(TraceLayer::new_for_http())
-        .with_state(state)
+    app.layer(TraceLayer::new_for_http()).with_state(state)
 }
 
 /// 定期檢查模型服務，變更時推送畫面。
@@ -185,8 +197,8 @@ pub fn spawn_health_loop(state: Arc<AppState>) {
 pub async fn serve(cfg: Config) -> anyhow::Result<()> {
     let runtime = build_runtime(&cfg)?;
     let supervisor = Supervisor::new(cfg.processes.clone());
+    let state = AppState::new(Arc::new(cfg.clone()), runtime, supervisor.clone())?;
     supervisor.start();
-    let state = AppState::new(Arc::new(cfg.clone()), runtime, supervisor.clone());
     spawn_health_loop(state.clone());
 
     let listener = match tokio::net::TcpListener::bind(&cfg.bind).await {
@@ -248,11 +260,12 @@ async fn health(State(app): State<Arc<AppState>>) -> Json<HealthResponse> {
 
 async fn ui(
     State(app): State<Arc<AppState>>,
+    Extension(session): Extension<Arc<Session>>,
     Query(q): Query<HashMap<String, String>>,
 ) -> Json<UiSnapshot> {
     let snapshot = q
         .get("device_id")
-        .and_then(|id| app.conversation(id))
+        .and_then(|id| app.conversation(&session.device(id)))
         .map(|c| c.snapshot())
         .unwrap_or_else(|| UiSnapshot {
             status: app.runtime.status(),
@@ -263,6 +276,7 @@ async fn ui(
 
 async fn frames(
     State(app): State<Arc<AppState>>,
+    Extension(session): Extension<Arc<Session>>,
     Query(q): Query<HashMap<String, String>>,
     body: Bytes,
 ) -> Response {
@@ -280,11 +294,20 @@ async fn frames(
         )
             .into_response();
     }
-    app.runtime.frames.put(device_id.clone(), body.to_vec());
+    app.runtime
+        .frames
+        .put(session.device(device_id), body.to_vec());
     StatusCode::NO_CONTENT.into_response()
 }
 
-async fn tts(State(app): State<Arc<AppState>>, Path(id): Path<String>) -> Response {
+async fn tts(
+    State(app): State<Arc<AppState>>,
+    Extension(session): Extension<Arc<Session>>,
+    Path(id): Path<String>,
+) -> Response {
+    if !session.has_audio(&id) {
+        return StatusCode::NOT_FOUND.into_response();
+    }
     match app.runtime.tts_cache.get(&id) {
         Some(audio) => (
             [

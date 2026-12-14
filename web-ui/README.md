@@ -35,7 +35,11 @@ npm run dev          # http://localhost:5173 ，/ws 與 /api 代理到 http://lo
 | `?demo=ui-09` | demo 並直接開啟某畫面（id 見 `src/demo/fixtures.ts`，如 `ui-12b`、`x-08-sent`） |
 | `?clock=live` | demo 模式下使用真實時間（預設固定 11/26 星期四 09:41，方便與選稿對照） |
 | `?debug=1` | 顯示文字輸入框、鍵盤按鈕、右下角除錯標籤（畫面編號、連線、session、RTT） |
-| `?agent=192.168.1.10:8000` | 指定 agent 位址（預設同源） |
+| `#register`、`#forgot` | 尚未登入時可直達註冊、重設密碼頁面 |
+
+實際連線前先登入，註冊後以帳號、信箱或手機搭配密碼登入。手機可選國碼再輸入當地號碼，或直接使用完整國際號碼。登出位於齒輪選單。重設密碼僅比對帳號和註冊信箱，無寄信驗證，請保留外層存取管制。
+
+會員連線只送往同源，已停用 `?agent=` 覆寫。開發時可用 `SSUN_AGENT` 設定 Vite 代理。
 
 正式模式的文字輸入：點右上齒輪 → 「文字輸入」（送 `user_text`）。齒輪選單也提供「主畫面」「待機畫面」（送 `go_home`／`go_standby`）；系統設定尚未開放。
 
@@ -74,10 +78,10 @@ npm run dev          # http://localhost:5173 ，/ws 與 /api 代理到 http://lo
 
 ## 連線
 
-- 連線後送 `hello`（`protocol: 1`、`role`、`device_id`（首次產生後存在 localStorage）、`capabilities`、`screen`）。
+- 連線後送 `hello`（`protocol: 2`、`role`、`device_id`（首次產生後存在 localStorage）、`capabilities`、`screen`）。
 - 每 15 秒 `ping`；35 秒沒收到任何訊息就斷線重連。
 - 斷線後以指數退避重連（0.5 s 起、×2、上限 15 s、±20% 抖動）；頁面回到前景或網路恢復時立即重試。
-- 最後一份快照存在 localStorage；斷線超過 3 秒顯示離線標示，底層顯示快取（時鐘、天氣），**對話層不顯示**（舊的「等待確認」會誤導，且斷線＝取消）。
+- 最後一份快照存在 sessionStorage，登出時清除；斷線超過 3 秒顯示離線標示，底層顯示快取（時鐘、天氣），**對話層不顯示**（舊的「等待確認」會誤導，且斷線＝取消）。
 - Screen Wake Lock 保持螢幕常亮（不支援的瀏覽器略過）。
 
 ## 擷取（agent 指揮）

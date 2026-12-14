@@ -5,7 +5,7 @@
 > web-ui 以 `npm run gen:protocol` 由 JSON Schema 產生 `web-ui/src/protocol/generated.ts`。
 > 本文件是人讀版說明；兩者不一致時以 Rust 程式碼為準，並回頭修正本文件。
 
-協定版本：`PROTOCOL_VERSION = 1`。不相容變更時加 1；agent 拒絕版本不符的客戶端（回 `error` 後關閉）。
+協定版本：`PROTOCOL_VERSION = 2`。不相容變更時加 1；agent 拒絕版本不符的客戶端（回 `error` 後關閉）。
 
 ## 1. 角色與連線
 
@@ -105,6 +105,9 @@ model-server（Python，預設 127.0.0.1:8001）或任何 OpenAI 相容雲端服
 
 | 方法 路徑 | 說明 |
 |---|---|
+| `POST /api/auth` | 註冊、登入、重設密碼（見 §5.1） |
+| `GET /api/auth/session` | 目前登入帳號（`session`、`username`） |
+| `POST /api/auth/logout` | 撤銷本次登入並斷開連線（`signed_out`） |
 | `GET /api/health` | `{ ok, agent_version, protocol, model_online }` |
 | `GET /api/ui?device_id=` | 目前 UiSnapshot（除錯用） |
 | `POST /api/frames?device_id=` | body 為 `image/jpeg`；鏡頭影格上傳 |
@@ -113,6 +116,17 @@ model-server（Python，預設 127.0.0.1:8001）或任何 OpenAI 相容雲端服
 | `GET /api/processes` | 受管進程（model-server、kiosk 瀏覽器…）狀態 |
 | `POST /api/processes/{name}/restart` | 重啟受管進程 |
 | `GET /` | 托管 web-ui 靜態檔（`web-ui/dist`） |
+
+### 5.1 會員與登入
+
+v2 的線上客戶端先登入，取得工作階段憑證，再開啟 WebSocket。前端使用同源路徑，遠端部署需由外層提供 HTTPS 和存取管制。勿在網址、紀錄或模型訊息寫入帳密與憑證。
+
+- `POST /api/auth` 接受 JSON 型別 `AuthRequest`。回覆為 `AuthReply`。各操作以 `type` 欄位區分。
+- `register` 必填 `username`、`email`、`phone`、`gender`、`age`、`password`、`confirm_password`。帳號以文字開頭，共 2 至 32 字。帳號與信箱忽略大小寫，國際手機號碼使用 E.164，三欄分別唯一。性別可選 `female`、`male`、`other`、`undisclosed`，年齡是 1 至 120 的整數。兩者只供使用者分析。密碼 8 至 128 字，伺服器以 Argon2id 加隨機鹽雜湊。成功回 `registered`。
+- `login` 傳入 `identifier`（帳號、信箱或含國碼的手機）及 `password`，成功回 `signed_in` 與 `username`、`token`。登入在目前分頁有效，最長 12 小時。伺服器重啟須重新登入。
+- `reset_password` 比對 `username` 與 `email`，接受 `password` 和 `confirm_password` 作為新密碼。成功回 `password_reset` 並撤銷該會員所有登入與 WebSocket。不寄驗證信，不檢查信箱或手機所有權。**能進站且知道帳號與信箱的人都可以重設，僅適用有外層管制的信任環境。**
+- 其他會員 HTTP 請求帶 `X-Jobs-Session`。WebSocket 握手提供 `jobs-v2` 與 `session.<token>` 兩個子協定，伺服器只選取 `jobs-v2`。服務端用會員 ID 區隔裝置對話與影格，音檔限收到該播放訊息的登入下載。會員共用這台機器的技能與家電設定。
+- 回覆 `error` 包含 `message`。欄位錯誤為 400，未登入或登入資料錯誤為 401，註冊衝突為 409，超過嘗試上限為 429。已連線的客戶端收到 `session_expired` 時回到登入頁。
 
 ## 6. Agent → model-server（OpenAI 相容）
 
@@ -129,7 +143,7 @@ agent 只依賴上列 OpenAI 相容端點，因此可直接把 base_url 換成 D
 
 ## 7. 實作補充（以 jobs-protocol 與 agent 的行為為準）
 
-- 匯出的 Schema 檔：`client_message`、`server_message`、`ui_snapshot`、`card`、`health_response`（`*.schema.json`）。
+- 匯出的 Schema 檔：`client_message`、`server_message`、`ui_snapshot`、`card`、`health_response`、`auth_request`、`auth_reply`（`*.schema.json`）。
 - 標 `?` 的欄位沒有值時省略；`transcript`、`card`、`status.weather`、`working.progress` 一律送出，沒有值時為 `null`。
 - `quick_done.value`、`device.value`、`items[].value` 一律以**字串**輸出（例如 `"26"`）。
 - `error` 訊息的 `code`：`protocol_mismatch`（送出後關閉連線）、`expected_hello`、`duplicate_hello`、`bad_message`、`unknown_stream`。

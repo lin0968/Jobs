@@ -1,0 +1,112 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "AuthRequest",
+  "description": "帳號操作。密碼只出現在請求本文，禁止記錄或放入對話。",
+  "oneOf": [
+    {
+      "type": "object",
+      "properties": {
+        "age": {
+          "type": "integer",
+          "format": "uint8",
+          "maximum": 255,
+          "minimum": 0
+        },
+        "confirm_password": {
+          "type": "string"
+        },
+        "email": {
+          "type": "string"
+        },
+        "gender": {
+          "$ref": "#/definitions/Gender"
+        },
+        "password": {
+          "type": "string"
+        },
+        "phone": {
+          "type": "string"
+        },
+        "type": {
+          "type": "string",
+          "const": "register"
+        },
+        "username": {
+          "type": "string"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "type",
+        "username",
+        "email",
+        "phone",
+        "gender",
+        "age",
+        "password",
+        "confirm_password"
+      ]
+    },
+    {
+      "type": "object",
+      "properties": {
+        "identifier": {
+          "type": "string"
+        },
+        "password": {
+          "type": "string"
+        },
+        "type": {
+          "type": "string",
+          "const": "login"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "type",
+        "identifier",
+        "password"
+      ]
+    },
+    {
+      "type": "object",
+      "properties": {
+        "confirm_password": {
+          "type": "string"
+        },
+        "email": {
+          "type": "string"
+        },
+        "password": {
+          "type": "string"
+        },
+        "type": {
+          "type": "string",
+          "const": "reset_password"
+        },
+        "username": {
+          "type": "string"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "type",
+        "username",
+        "email",
+        "password",
+        "confirm_password"
+      ]
+    }
+  ],
+  "definitions": {
+    "Gender": {
+      "type": "string",
+      "enum": [
+        "female",
+        "male",
+        "other",
+        "undisclosed"
+      ]
+    }
+  }
+}

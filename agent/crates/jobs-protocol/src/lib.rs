@@ -8,7 +8,52 @@ use schemars::JsonSchema;
 use serde::{Deserialize, Deserializer, Serialize};
 
 /// 協定版本。不相容變更時加 1；agent 會拒絕版本不符的客戶端。
-pub const PROTOCOL_VERSION: u32 = 1;
+pub const PROTOCOL_VERSION: u32 = 2;
+
+/// 帳號操作。密碼只出現在請求本文，禁止記錄或放入對話。
+#[derive(Serialize, Deserialize, JsonSchema)]
+#[serde(tag = "type", rename_all = "snake_case", deny_unknown_fields)]
+pub enum AuthRequest {
+    Register {
+        username: String,
+        email: String,
+        phone: String,
+        gender: Gender,
+        age: u8,
+        password: String,
+        confirm_password: String,
+    },
+    Login {
+        identifier: String,
+        password: String,
+    },
+    ResetPassword {
+        username: String,
+        email: String,
+        password: String,
+        confirm_password: String,
+    },
+}
+
+#[derive(Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum Gender {
+    Female,
+    Male,
+    Other,
+    Undisclosed,
+}
+
+#[derive(Serialize, Deserialize, JsonSchema)]
+#[serde(tag = "type", rename_all = "snake_case")]
+pub enum AuthReply {
+    SignedIn { username: String, token: String },
+    Session { username: String },
+    Registered,
+    PasswordReset,
+    SignedOut,
+    Error { message: String },
+}
 
 /// 已知的 app_id（base 為 `app` 時使用）。
 pub mod app_ids {
@@ -520,7 +565,7 @@ mod tests {
     #[test]
     fn client_messages_roundtrip() {
         let hello: ClientMessage = roundtrip(json!({
-            "type": "hello", "protocol": 1, "role": "body", "device_id": "tablet-1",
+            "type": "hello", "protocol": PROTOCOL_VERSION, "role": "body", "device_id": "tablet-1",
             "capabilities": {"mic": true, "camera": false, "speaker": true, "touch": true},
             "screen": {"width": 1280, "height": 800}
         }));
@@ -560,7 +605,7 @@ mod tests {
         let ui: UiSnapshot = roundtrip(snapshot.clone());
         assert_eq!(ui.base, Base::Standby);
         roundtrip::<ServerMessage>(json!({
-            "type": "welcome", "protocol": 1, "session_id": "abc", "agent_version": "0.1.0", "ui": snapshot
+            "type": "welcome", "protocol": PROTOCOL_VERSION, "session_id": "abc", "agent_version": "0.1.0", "ui": snapshot
         }));
         roundtrip::<ServerMessage>(json!({"type": "pong", "t": 12.5}));
         roundtrip::<ServerMessage>(json!({"type": "capture", "mic": true, "camera": false}));

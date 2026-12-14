@@ -1,4 +1,4 @@
-// 通訊協定型別（手寫版），逐欄對應 docs/protocol.md（PROTOCOL_VERSION = 1）。
+// 通訊協定型別（手寫版），逐欄對應 docs/protocol.md（PROTOCOL_VERSION = 2）。
 //
 // 協定的唯一來源是 Rust crate `agent/crates/jobs-protocol`。等 agent 匯出
 // `protocol/schema/*.schema.json` 後，可執行 `npm run gen:protocol` 產生 `generated.ts`，
@@ -7,7 +7,7 @@
 // 欄位一律 snake_case；所有訊息都是 `{ type: "<snake_case>", ... }` 的 tagged union。
 // 標示 `?` 的選填欄位，agent 可能省略或送 null，兩者都要能處理（見 README「協定假設」）。
 
-export const PROTOCOL_VERSION = 1;
+export const PROTOCOL_VERSION = 2;
 
 // ---------------------------------------------------------------------------
 // 共用

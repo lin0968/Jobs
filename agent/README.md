@@ -112,8 +112,12 @@ $env:JOBS_SPEECH_ENABLED = "false"   # DeepSeek 沒有語音端點；或把 spee
 
 ## HTTP / WebSocket
 
+v2 客戶端先依 [會員流程](../docs/protocol.md#51-會員與登入) 登入。帳號保存在 `data_dir/accounts.sqlite3`，備份須保護個資。重設只比對帳號和信箱，無法驗證信箱所有權，請保留外層存取管制，勿直接對外開放。
+
 | 路徑 | 說明 |
 |------|------|
+| `POST /api/auth` | 註冊、登入、重設密碼 |
+| `GET /api/auth/session`、`POST /api/auth/logout` | 取得登入帳號、登出 |
 | `GET /ws` | WebSocket（hello → welcome；ping/pong；user_text；ui_action；audio_start/PCM/audio_end；playback_done） |
 | `GET /api/health` | `{ ok, agent_version, protocol, model_online }` |
 | `GET /api/ui?device_id=` | 目前 UiSnapshot（除錯用） |

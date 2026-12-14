@@ -2,6 +2,7 @@
 // 流程：連線 → 送 hello → 收 welcome（含快照）→ 之後收 ui／capture／play_audio…
 // - 每 15 秒 ping；太久沒收到任何訊息就主動斷線重連
 // - 斷線後以指數退避自動重連；頁面回到前景或網路恢復時立即重試
+import { expireSession, getUsername, openSocket } from "../auth/session";
 import { TIMING } from "../config";
 import {
   PROTOCOL_VERSION,
@@ -89,7 +90,7 @@ export class AgentConnection {
 
     let ws: WebSocket;
     try {
-      ws = new WebSocket(this.opts.url);
+      ws = openSocket(this.opts.url);
     } catch (e) {
       console.warn("[agent] WebSocket 建立失敗", e);
       this.scheduleReconnect();
@@ -107,6 +108,7 @@ export class AgentConnection {
     };
 
     ws.onmessage = (ev) => {
+      if (this.ws !== ws) return;
       this.lastHeard = Date.now();
       if (typeof ev.data !== "string") return; // agent → client 目前沒有二進位訊息
       let msg: AgentMessage;
@@ -125,6 +127,8 @@ export class AgentConnection {
       this.ws = null;
       this.welcomed = false;
       this.opts.onState("closed");
+      // 伺服器重啟或憑證失效時，升級握手失敗也能回到登入畫面。
+      if (!this.stopped) void getUsername().catch(() => {});
       if (ev.code !== 1000 || !this.stopped) this.scheduleReconnect();
     };
 
@@ -134,6 +138,7 @@ export class AgentConnection {
   }
 
   private handle(msg: AgentMessage): void {
+    if (msg.type === "error" && msg.code === "session_expired") return expireSession();
     switch (msg.type) {
       case "welcome":
         if (msg.protocol !== PROTOCOL_VERSION) {

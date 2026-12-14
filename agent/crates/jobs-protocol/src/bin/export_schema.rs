@@ -4,7 +4,9 @@
 
 use std::path::PathBuf;
 
-use jobs_protocol::{Card, ClientMessage, HealthResponse, ServerMessage, UiSnapshot};
+use jobs_protocol::{
+    AuthReply, AuthRequest, Card, ClientMessage, HealthResponse, ServerMessage, UiSnapshot,
+};
 use schemars::{generate::SchemaSettings, JsonSchema};
 
 fn schema_json<T: JsonSchema>() -> String {
@@ -23,6 +25,8 @@ fn main() -> std::io::Result<()> {
     };
     std::fs::create_dir_all(&out)?;
     let files = [
+        ("auth_request.schema.json", schema_json::<AuthRequest>()),
+        ("auth_reply.schema.json", schema_json::<AuthReply>()),
         ("client_message.schema.json", schema_json::<ClientMessage>()),
         ("server_message.schema.json", schema_json::<ServerMessage>()),
         ("ui_snapshot.schema.json", schema_json::<UiSnapshot>()),

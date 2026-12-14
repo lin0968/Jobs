@@ -3,9 +3,11 @@
 use std::sync::Arc;
 use std::time::Duration;
 
+use crate::auth::Session;
 use axum::extract::ws::{Message, WebSocket, WebSocketUpgrade};
 use axum::extract::State;
 use axum::response::Response;
+use axum::Extension;
 use futures_util::{SinkExt, StreamExt};
 use jobs_core::{AudioClip, Conversation};
 use jobs_protocol::{ClientMessage, ServerMessage, PROTOCOL_VERSION};
@@ -16,8 +18,13 @@ use crate::state::AppState;
 /// 單一語音最長 60 秒。
 const MAX_AUDIO_SECONDS: usize = 60;
 
-pub async fn ws_handler(ws: WebSocketUpgrade, State(app): State<Arc<AppState>>) -> Response {
-    ws.on_upgrade(move |socket| handle_socket(app, socket))
+pub(crate) async fn ws_handler(
+    ws: WebSocketUpgrade,
+    State(app): State<Arc<AppState>>,
+    Extension(session): Extension<Arc<Session>>,
+) -> Response {
+    ws.protocols(["jobs-v2"])
+        .on_upgrade(move |socket| handle_socket(app, session, socket))
 }
 
 fn to_text(msg: &ServerMessage) -> Message {
@@ -39,7 +46,7 @@ struct AudioBuf {
     max_bytes: usize,
 }
 
-async fn handle_socket(app: Arc<AppState>, socket: WebSocket) {
+async fn handle_socket(app: Arc<AppState>, session: Arc<Session>, socket: WebSocket) {
     let (mut sink, mut stream) = socket.split();
     let (out_tx, mut out_rx) = mpsc::unbounded_channel::<Message>();
     let writer = tokio::spawn(async move {
@@ -53,7 +60,7 @@ async fn handle_socket(app: Arc<AppState>, socket: WebSocket) {
     });
 
     // 1. 等待 hello
-    let first = tokio::time::timeout(Duration::from_secs(15), async {
+    let hello = tokio::time::timeout(Duration::from_secs(15), async {
         while let Some(Ok(msg)) = stream.next().await {
             match msg {
                 Message::Text(t) => return Some(t.to_string()),
@@ -62,10 +69,12 @@ async fn handle_socket(app: Arc<AppState>, socket: WebSocket) {
             }
         }
         None
-    })
-    .await
-    .ok()
-    .flatten();
+    });
+    let first = tokio::select! {
+        biased;
+        _ = session.ended() => None,
+        first = hello => first.ok().flatten(),
+    };
     let Some(first) = first else {
         drop(out_tx);
         let _ = writer.await;
@@ -105,6 +114,7 @@ async fn handle_socket(app: Arc<AppState>, socket: WebSocket) {
     } else {
         device_id
     };
+    let device_id = session.device(&device_id);
     tracing::info!(%device_id, ?role, ?caps, "裝置已連線");
 
     // 2. welcome，之後轉送此裝置的訊息
@@ -118,12 +128,16 @@ async fn handle_socket(app: Arc<AppState>, socket: WebSocket) {
     }));
     conv.sync_capture();
     let forward = {
+        let session = session.clone();
         let out_tx = out_tx.clone();
         let conv = conv.clone();
         tokio::spawn(async move {
             loop {
                 match rx.recv().await {
                     Ok(msg) => {
+                        if let ServerMessage::PlayAudio { utterance_id, .. } = &msg {
+                            session.allow_audio(utterance_id);
+                        }
                         if out_tx.send(to_text(&msg)).is_err() {
                             break;
                         }
@@ -147,6 +161,12 @@ async fn handle_socket(app: Arc<AppState>, socket: WebSocket) {
     let mut audio: Option<AudioBuf> = None;
     loop {
         let msg = tokio::select! {
+            biased;
+            _ = session.ended() => {
+                let _ = out_tx.send(error_msg("session_expired","登入已失效"));
+                let _ = out_tx.send(Message::Close(None));
+                break;
+            }
             m = stream.next() => m,
             _ = app.shutdown.cancelled() => {
                 let _ = out_tx.send(Message::Close(None));
