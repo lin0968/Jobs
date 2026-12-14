@@ -103,6 +103,7 @@ struct State {
 
 struct Inner {
     rt: Arc<Runtime>,
+    personal_prompt: tokio::sync::watch::Receiver<String>,
     device_id: String,
     session_id: String,
     tx: broadcast::Sender<ServerMessage>,
@@ -167,10 +168,20 @@ pub struct Conversation {
 
 impl Conversation {
     pub fn new(rt: Arc<Runtime>, device_id: impl Into<String>) -> Self {
+        Self::with_prompt(rt, device_id, tokio::sync::watch::channel(String::new()).1)
+    }
+
+    /// 同一會員的不同裝置共用提示詞，每輪只讀取一次。
+    pub fn with_prompt(
+        rt: Arc<Runtime>,
+        device_id: impl Into<String>,
+        personal_prompt: tokio::sync::watch::Receiver<String>,
+    ) -> Self {
         let (tx, _) = broadcast::channel(256);
         Self {
             inner: Arc::new(Inner {
                 rt,
+                personal_prompt,
                 device_id: device_id.into(),
                 session_id: uuid::Uuid::new_v4().to_string(),
                 tx,
@@ -536,7 +547,8 @@ impl Conversation {
             (id, cancel)
         };
         let conv = self.clone();
-        tokio::spawn(async move { conv.run_turn(turn_id, cancel, input).await });
+        let personal = self.inner.personal_prompt.borrow().clone();
+        tokio::spawn(async move { conv.run_turn(turn_id, cancel, input, personal).await });
     }
 
     fn is_current(st: &State, turn_id: u64) -> bool {
@@ -548,7 +560,13 @@ impl Conversation {
         self.inner.rt.session_log.append(entry).await;
     }
 
-    async fn run_turn(&self, turn_id: u64, cancel: CancellationToken, input: TurnInput) {
+    async fn run_turn(
+        &self,
+        turn_id: u64,
+        cancel: CancellationToken,
+        input: TurnInput,
+        personal: String,
+    ) {
         let rt = self.inner.rt.clone();
 
         // 1. 取得文字（語音先 STT）
@@ -650,8 +668,13 @@ impl Conversation {
             Base::Home => "主畫面".to_string(),
             Base::App { app_id } => crate::builtin::app_label(app_id).to_string(),
         };
+        let preference = if personal.is_empty() {
+            String::new()
+        } else {
+            format!("\n\n使用者的個人偏好（在符合以上規則時採用）：\n{personal}")
+        };
         let mut messages = vec![ChatMessage::system(format!(
-            "{}
+            "{}{preference}
 
 現在時間：{}（使用者說「十分鐘後」「明天」等相對時間時，以此換算）
 目前畫面：{screen}",

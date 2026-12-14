@@ -38,6 +38,11 @@ button:focus-visible,
 
 /* ---------------------------------------------------------------- 舞台 */
 .stage {
+  --kb-width: max(78px, calc(16 * var(--u)));
+  --kb-height: max(48px, calc(7 * var(--u)));
+  --kb-gap: max(6px, calc(1.5 * var(--u)));
+  --kb-inset: calc(var(--pad-x) + env(safe-area-inset-left));
+  --kb-bottom: calc(2 * var(--u) + env(safe-area-inset-bottom));
   --statusbar-h: calc(19 * var(--u));
   --pad-x: calc(5 * var(--u));
   position: relative;
@@ -212,10 +217,19 @@ button:focus-visible,
   gap: calc(3 * var(--u));
 }
 .statusbar__brand {
+  padding: 0;
+  background: none;
+  border: 0;
+  min-height: 44px;
   font-size: calc(6.2 * var(--u));
   font-weight: 800;
   letter-spacing: 0.01em;
 }
+.statusbar__back, .statusbar .round-btn {
+  min-width: 44px;
+  min-height: 44px;
+}
+.statusbar__brand:hover, .statusbar__back:hover { color: var(--accent-strong); }
 .statusbar__back {
   display: grid;
   place-items: center;
@@ -328,42 +342,6 @@ button:focus-visible,
   transform: scale(0.95);
 }
 
-.quickmenu {
-  position: absolute;
-  top: calc(var(--statusbar-h) - 1 * var(--u));
-  right: calc(3 * var(--u));
-  z-index: 40;
-  display: flex;
-  flex-direction: column;
-  gap: calc(0.5 * var(--u));
-  min-width: calc(40 * var(--u));
-  padding: calc(2 * var(--u));
-  border-radius: calc(3 * var(--u));
-  background: rgb(255 255 255 / 0.92);
-  font-size: calc(3.6 * var(--u));
-}
-.quickmenu__title {
-  padding: 0 calc(1.5 * var(--u)) calc(1 * var(--u));
-  font-size: 0.85em;
-  color: var(--text-muted);
-}
-.quickmenu button {
-  display: flex;
-  align-items: center;
-  gap: 0.5em;
-  padding: calc(1.5 * var(--u));
-  border: none;
-  border-radius: calc(1.5 * var(--u));
-  background: none;
-  text-align: left;
-  font-weight: 700;
-  color: var(--text-strong);
-}
-.quickmenu button:active,
-.quickmenu button:hover {
-  background: var(--accent-soft);
-}
-
 /* ---------------------------------------------------------------- 提示 */
 .banner-stack {
   position: absolute;
@@ -404,16 +382,14 @@ button:focus-visible,
 .kb-sheet {
   position: absolute;
   z-index: 45;
-  left: var(--pad-x);
-  right: var(--pad-x);
-  bottom: calc(2 * var(--u) + env(safe-area-inset-bottom));
   display: flex;
-  gap: calc(1.5 * var(--u));
-  padding: calc(1.5 * var(--u));
-  border-radius: calc(4 * var(--u));
-  background: rgb(255 255 255 / 0.9);
-  font-size: max(16px, calc(3.6 * var(--u))); /* iOS 小於 16px 會自動放大頁面 */
+  gap: var(--kb-gap);
+  left: calc(var(--kb-inset) + var(--kb-width) + var(--kb-gap));
+  right: calc(var(--pad-x) + env(safe-area-inset-right));
+  bottom: var(--kb-bottom);
+  font-size: max(16px, calc(3.6 * var(--u)));
 }
+.kb-sheet input, .kb-sheet button { min-height: var(--kb-height); }
 .kb-sheet input {
   flex: 1;
   min-width: 0;
@@ -437,12 +413,6 @@ button:focus-visible,
 .kb-sheet button:disabled {
   opacity: 0.4;
 }
-.kb-sheet .kb-sheet__close {
-  padding: 0 calc(2 * var(--u));
-  background: transparent;
-  color: var(--text-muted);
-}
-
 .debug-tag {
   position: absolute;
   z-index: 50;
@@ -465,12 +435,5 @@ button:focus-visible,
 
 /* 文字輸入列打開時，對話內容往上讓出空間，不被輸入列蓋住 */
 .stage--kb .stage__content {
-  bottom: calc(12 * var(--u) + env(safe-area-inset-bottom));
-}
-/* 選單：手機上也要好按（每列至少 48px、字至少 18px） */
-.quickmenu {
-  font-size: max(18px, calc(3.6 * var(--u)));
-}
-.quickmenu button {
-  min-height: 48px;
+  bottom: calc(var(--kb-bottom) + var(--kb-height) + var(--kb-gap));
 }

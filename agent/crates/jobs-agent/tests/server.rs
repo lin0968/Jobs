@@ -576,3 +576,94 @@ async fn reset_requires_matching_pair_and_revokes_all_sessions() {
     assert!(hash.starts_with("$argon2id$"));
     assert!(!hash.contains(new_pass));
 }
+
+#[tokio::test]
+async fn settings_are_private_and_apply_on_the_next_turn() {
+    let s = start().await;
+    let url = format!("http://{}/api/settings", s.addr);
+    assert_eq!(reqwest::get(&url).await.unwrap().status(), 401);
+    let first = member(s.addr).await;
+    let mut ws = connect_as(s.addr, &first).await;
+    send(&mut ws, hello("settings", PROTOCOL_VERSION, false)).await;
+    recv(&mut ws).await;
+    // 同一會員在另一台裝置修改設定，已經連線的裝置也應該套用。
+    let http = client(&sign_in(s.addr, "Tester", PASSWORD).await);
+    let update = |body: Value| http.put(&url).json(&body);
+    let defaults: Value = http.get(&url).send().await.unwrap().json().await.unwrap();
+    assert_eq!(defaults["username"], "Tester");
+    assert_eq!(defaults["system_prompt"], "");
+    assert!(defaults.get("password_hash").is_none());
+    for bad in [
+        json!({"type":"set_prompt","system_prompt":"長".repeat(1201)}),
+        json!({"type":"set_prompt","system_prompt":"test","account_id":"x"}),
+        json!({"type":"save_service","provider":"google","note":"a".repeat(81)}),
+        json!({"type":"save_service","provider":"unknown","note":""}),
+    ] {
+        assert_eq!(update(bad).send().await.unwrap().status(), 400);
+    }
+    let preference = "請用三行短句回覆測試";
+    let res = update(json!({"type":"set_prompt","system_prompt":preference}))
+        .send()
+        .await
+        .unwrap();
+    assert_eq!(res.status(), 200);
+    assert_eq!(res.headers()["cache-control"], "no-store");
+    for note in ["舊備註", "音樂專用"] {
+        let data: Value =
+            update(json!({"type":"save_service","provider":"apple_music","note":note}))
+                .send()
+                .await
+                .unwrap()
+                .json()
+                .await
+                .unwrap();
+        assert_eq!(
+            data["services"],
+            json!([{"provider":"apple_music","note":note}])
+        );
+        assert_eq!(data["system_prompt"], preference);
+    }
+    let mut other = registration();
+    other["username"] = json!("OtherUser");
+    other["email"] = json!("other@example.test");
+    other["phone"] = json!("+14155552671");
+    auth(s.addr, other, 200).await;
+    let second = sign_in(s.addr, "OtherUser", PASSWORD).await;
+    let data: Value = client(&second)
+        .get(&url)
+        .send()
+        .await
+        .unwrap()
+        .json()
+        .await
+        .unwrap();
+    assert_eq!(data["system_prompt"], "");
+    assert_eq!(data["services"], json!([]));
+    for n in 0..2 {
+        if n == 1 {
+            let removed: Value = update(json!({"type":"remove_service","provider":"apple_music"}))
+                .send()
+                .await
+                .unwrap()
+                .json()
+                .await
+                .unwrap();
+            assert_eq!(removed["services"], json!([]));
+            let reset: Value = update(json!({"type":"set_prompt","system_prompt":"  "}))
+                .send()
+                .await
+                .unwrap()
+                .json()
+                .await
+                .unwrap();
+            assert_eq!(reset, defaults);
+        }
+        s.mock.push_text("收到");
+        send(&mut ws, json!({"type":"user_text","text":"跟我說個故事"})).await;
+        wait_phase(&mut ws, Phase::Responding).await;
+        let requests = s.mock.requests();
+        let system = requests[n].messages[0].content.as_deref().unwrap();
+        assert_eq!(system.contains(preference), n == 0);
+        assert!(!system.contains("音樂專用"));
+    }
+}

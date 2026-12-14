@@ -1425,19 +1425,7 @@
 .stage:has(.kb-sheet) .followup-chip {
   bottom: calc(64px + 3 * var(--u));
 }
-/* 輸入列：手指好按（44px 以上），✕ 和「送出」分開一點 */
-.kb-sheet input {
-  min-height: 48px;
-}
-.kb-sheet button {
-  min-height: 48px;
-  min-width: 64px;
-}
-.kb-sheet .kb-sheet__close {
-  min-width: 48px;
-  margin-left: calc(1 * var(--u));
-  font-size: 1.3em;
-}
+.kb-sheet button { min-width: 64px; }
 /* 多行回答不用藥丸外框（四、五行時會變橢圓、首行貼邊），改成圓角方框 */
 .caption.caption--long {
   border-radius: calc(5 * var(--u));
@@ -1493,11 +1481,16 @@
 /* 常駐的打字入口（左下角） */
 .kb-fab {
   position: absolute;
-  z-index: 40;
-  left: var(--pad-x);
-  bottom: calc(2 * var(--u) + env(safe-area-inset-bottom));
-  min-height: 44px;
-  padding: calc(1 * var(--u)) calc(2.5 * var(--u));
+  z-index: 45;
+  bottom: var(--kb-bottom);
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: .35em;
+  left: var(--kb-inset);
+  width: var(--kb-width);
+  min-height: var(--kb-height);
+  padding: 0;
   border: 0;
   border-radius: var(--radius-pill);
   background: rgb(255 255 255 / 0.85);
@@ -1505,7 +1498,7 @@
   font: inherit;
   font-size: max(15px, calc(3.4 * var(--u)));
   font-weight: 800;
-  color: var(--accent);
+  color: var(--accent-strong);
   cursor: pointer;
 }
 @container root (orientation: portrait) {
@@ -1555,3 +1548,25 @@
     font-size: calc(5 * var(--u));
   }
 }
+.kb-fab[aria-expanded="true"] { background: var(--brand); color: white; }
+@container root (max-width: 520px) {
+  .statusbar__right { gap: calc(2 * var(--u)); }
+  .statusbar__link-text { display: none; }
+  .kb-sheet button { min-width: 0; padding-inline: .65em; font-size: 16px; }
+  .kb-sheet { font-size: 16px; }
+  .home__talk { white-space: nowrap; }
+}
+@container root (max-height: 550px) and (orientation: landscape) {
+  .home { bottom: calc(var(--kb-height) + 2 * var(--u)); }
+  .home__talk { bottom: calc(-1 * var(--kb-height) - var(--u)); }
+}
+
+@container root (orientation: portrait) {
+  .home { bottom: max(calc(19 * var(--u)), calc(56px + 4 * var(--u))); }
+  .home__talk { bottom: min(calc(-15.5 * var(--u)), calc(-56px - 2 * var(--u))); }
+}
+@container root (max-width: 370px) {
+  .home__talk { font-size: 16px; min-height: 48px; }
+}
+/* 功能頁的浮動對話不要和左下角打字鍵重疊。 */
+.stage:not(.stage--kb) .convo--compact { bottom: calc(var(--kb-height) + 4 * var(--u)); }

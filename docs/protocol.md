@@ -37,7 +37,7 @@ model-server（Python，預設 127.0.0.1:8001）或任何 OpenAI 相容雲端服
 | `playback_done` | `utterance_id: string` | TTS 播放完畢（agent 據此進入 follow_up） |
 
 `UiAction` = `"wake" | "cancel" | "confirm" | "reject" | "retry" | "dismiss" | "go_home" | "go_standby" | "open_app"`
-（`open_app` 需帶 `app_id`：`camera` 雲監視器、`drive` 雲端硬碟、`docs` 文書處理、`home_butler` 智慧管家）
+（`open_app` 需帶 `app_id`：`camera` 雲監視器、`drive` 雲端硬碟、`docs` 文書處理、`home_butler` 智慧管家、`settings` 個人設定）
 
 **二進位訊息**：`audio_start` 之後、`audio_end` 之前的 binary frame 皆為該 stream 的原始 PCM（s16le, 16 kHz, mono），每塊建議 20–100 ms。一條連線同時只有一個進行中的 stream。
 
@@ -108,6 +108,8 @@ model-server（Python，預設 127.0.0.1:8001）或任何 OpenAI 相容雲端服
 | `POST /api/auth` | 註冊、登入、重設密碼（見 §5.1） |
 | `GET /api/auth/session` | 目前登入帳號（`session`、`username`） |
 | `POST /api/auth/logout` | 撤銷本次登入並斷開連線（`signed_out`） |
+| `GET /api/settings` | 目前會員的 `MemberSettings`（見 §5.2） |
+| `PUT /api/settings` | 傳入一項 `SettingsChange`，回傳更新後的 `MemberSettings` |
 | `GET /api/health` | `{ ok, agent_version, protocol, model_online }` |
 | `GET /api/ui?device_id=` | 目前 UiSnapshot（除錯用） |
 | `POST /api/frames?device_id=` | body 為 `image/jpeg`；鏡頭影格上傳 |
@@ -128,6 +130,14 @@ v2 的線上客戶端先登入，取得工作階段憑證，再開啟 WebSocket�
 - 其他會員 HTTP 請求帶 `X-Jobs-Session`。WebSocket 握手提供 `jobs-v2` 與 `session.<token>` 兩個子協定，伺服器只選取 `jobs-v2`。服務端用會員 ID 區隔裝置對話與影格，音檔限收到該播放訊息的登入下載。會員共用這台機器的技能與家電設定。
 - 回覆 `error` 包含 `message`。欄位錯誤為 400，未登入或登入資料錯誤為 401，註冊衝突為 409，超過嘗試上限為 429。已連線的客戶端收到 `session_expired` 時回到登入頁。
 
+### 5.2 個人設定
+
+兩個端點均依 `X-Jobs-Session` 辨識會員，拒絕指定他人 ID。回覆含 `username`、`email`、`phone`、`gender`、`age`、`system_prompt`、`services`、`agent_version` 和 `protocol`，不進入裝置快照或瀏覽器快取。更新以 `type` 區分，錯誤沿用 §5.1。
+
+- `set_prompt` 接受 `system_prompt`（最多 1200 字）。儲存在該會員名下，從下一輪模型請求起補充預設提示詞，空字串恢復預設。同一會員的其他連線也會套用。
+- `save_service` 接受 `provider`（`apple_music`、`google` 或 `netflix`）和 `note`（可留空，單行最多 80 字）。每項服務保留一筆，重複儲存會更新備註。
+- `remove_service` 接受 `provider`，移除該服務的備註。此處只管理本人的清單，不處理外部平台授權或訂閱，也不把備註送給模型。
+
 ## 6. Agent → model-server（OpenAI 相容）
 
 | 端點 | 用途 |
@@ -143,7 +153,7 @@ agent 只依賴上列 OpenAI 相容端點，因此可直接把 base_url 換成 D
 
 ## 7. 實作補充（以 jobs-protocol 與 agent 的行為為準）
 
-- 匯出的 Schema 檔：`client_message`、`server_message`、`ui_snapshot`、`card`、`health_response`、`auth_request`、`auth_reply`（`*.schema.json`）。
+- 匯出的 Schema 檔：`client_message`、`server_message`、`ui_snapshot`、`card`、`health_response`、`auth_request`、`auth_reply`、`member_settings`、`settings_change`（`*.schema.json`）。
 - 標 `?` 的欄位沒有值時省略；`transcript`、`card`、`status.weather`、`working.progress` 一律送出，沒有值時為 `null`。
 - `quick_done.value`、`device.value`、`items[].value` 一律以**字串**輸出（例如 `"26"`）。
 - `error` 訊息的 `code`：`protocol_mismatch`（送出後關閉連線）、`expected_hello`、`duplicate_hello`、`bad_message`、`unknown_stream`。

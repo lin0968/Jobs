@@ -174,7 +174,6 @@
   color: #13663c;
   margin-bottom: calc(2 * var(--u));
 }
-.account-name { max-width: 10em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .face-logout {
   position: absolute;
   top: max(env(safe-area-inset-top), calc(2 * var(--u)));

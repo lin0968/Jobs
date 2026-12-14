@@ -1,6 +1,6 @@
 ---
 name: ui-navigation
-description: 切換機器人螢幕畫面（待機、主畫面、或開啟雲監視器／雲端硬碟／文書處理／智慧管家應用）的時機與規則。使用者明確要求「打開監視器」「幫我看看客廳」「回主畫面」「去待機」時使用內建工具 ui_navigate。
+description: 切換機器人螢幕畫面（待機、主畫面、或開啟雲監視器／雲端硬碟／文書處理／智慧管家／個人設定）的時機與規則。使用者明確要求「打開監視器」「幫我看看客廳」「回主畫面」「去待機」時使用內建工具 ui_navigate。
 version: 0.1.0
 tags: [ui, builtin]
 ---
@@ -12,7 +12,7 @@ tags: [ui, builtin]
 ```
 ui_navigate(target, app_id?)
   target: "standby" | "home" | "app"
-  app_id（target = "app" 時必填）: "camera" | "drive" | "docs" | "home_butler"
+  app_id（target = "app" 時必填）: "camera" | "drive" | "docs" | "home_butler" | "settings"
 ```
 
 | app_id | 應用 | 典型說法 |
@@ -21,6 +21,7 @@ ui_navigate(target, app_id?)
 | `drive` | 雲端硬碟 | 「打開雲端硬碟」「我要找檔案」 |
 | `docs` | 文書處理 | 「打開文書處理」「我要寫文件」「打開剛剛那份報告」 |
 | `home_butler` | 智慧管家 | 「打開智慧管家」「我要看全部家電的面板」 |
+| `settings` | 個人設定 | 「打開設定頁」「開啟個人設定」 |
 
 - `target: "home"`：「回主畫面」「回首頁」。
 - `target: "standby"`：「去待機」「螢幕休息」「先這樣，沒事了」（明確表示要結束時）。

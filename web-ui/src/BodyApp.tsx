@@ -3,10 +3,12 @@ import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react
 import { CONFIG } from "./config";
 import type { AgentApi } from "./connection/useAgent";
 import { useBattery, type BatteryInfo } from "./hooks/useBattery";
+import { useHomeIdle } from "./hooks/useHomeIdle";
 import { useClock } from "./hooks/useClock";
 import type { AppId, UiAction } from "./protocol";
 import { BaseLayer } from "./ui/BaseLayer";
 import { ConversationLayer } from "./ui/ConversationLayer";
+import { Icon } from "./ui/icons";
 import { StatusBar } from "./ui/StatusBar";
 import { TextInputSheet } from "./ui/TextInputSheet";
 import { toAppView, uiNumber } from "./view/model";
@@ -24,7 +26,7 @@ export function BodyApp({ api, fixedTime, demoBattery, overlay }: Props) {
   const battery = demoBattery ?? realBattery;
   // 打字模式記在這台裝置上（聽障或不方便說話的人，下次打開就是輸入列）
   const [kbOpen, setKbOpenRaw] = useState(() => CONFIG.debug || readKbPref());
-  const [kbInitial, setKbInitial] = useState("");
+  const [draft, setDraft] = useState("");
   const setKbOpen = useCallback((next: boolean | ((o: boolean) => boolean)) => {
     setKbOpenRaw((o) => {
       const v = typeof next === "function" ? next(o) : next;
@@ -38,9 +40,9 @@ export function BodyApp({ api, fixedTime, demoBattery, overlay }: Props) {
     const onKey = (e: KeyboardEvent) => {
       if (e.ctrlKey || e.metaKey || e.altKey || e.isComposing || e.key.length !== 1 || e.key === " ") return;
       const t = e.target as HTMLElement | null;
-      if (t && (t.tagName === "INPUT" || t.tagName === "TEXTAREA" || t.isContentEditable)) return;
+      if (t && (t.tagName === "INPUT" || t.tagName === "TEXTAREA" || t.tagName === "SELECT" || t.isContentEditable)) return;
       e.preventDefault();
-      setKbInitial(e.key);
+      setDraft((text) => text + e.key);
       setKbOpen(true);
     };
     window.addEventListener("keydown", onKey);
@@ -64,9 +66,20 @@ export function BodyApp({ api, fixedTime, demoBattery, overlay }: Props) {
 
   const label = uiNumber(view);
   const online = view.link === "online";
+  const clock = view.base.kind === "standby";
+  const settings = view.base.kind === "app" && view.base.app_id === "settings";
+  useHomeIdle(online && view.base.kind === "home" && !view.layer && !api.media.playing, () => act("go_standby"));
 
   return (
-    <main className={kbOpen ? "stage stage--kb" : "stage"} data-ui={label} onPointerDown={api.userGesture}>
+    <main
+      className={kbOpen ? "stage stage--kb" : "stage"}
+      data-ui={label}
+      onPointerDown={api.userGesture}
+      onClick={(e) => {
+        // 待機畫面包含狀態列空白與安全區，保留獨立按鈕和對話原有的行為。
+        if (clock && !view.layer && !(e.target as Element).closest("button, a, form, input, [role=button]")) act("go_home");
+      }}
+    >
       <div className="stage__bg" aria-hidden="true" />
 
       <StatusBar
@@ -76,14 +89,10 @@ export function BodyApp({ api, fixedTime, demoBattery, overlay }: Props) {
         battery={battery}
         mediaProblem={api.media.problem}
         micOn={api.media.mic === "on"}
-        onBack={
-          view.base.kind === "app" ? () => act("go_home") : view.base.kind === "home" ? () => act("go_standby") : undefined
-        }
-        backLabel={view.base.kind === "home" ? "回到時鐘" : "返回主畫面"}
-        onKeyboard={() => setKbOpen((o) => !o)}
-        onGoHome={() => act("go_home")}
-        onGoStandby={() => act("go_standby")}
-        showKeyboard={CONFIG.debug}
+        onBack={view.base.kind === "app" ? () => act("go_home") : undefined}
+        brandLabel={clock ? "Ssun，開啟應用程式" : "Ssun，回到時鐘"}
+        onBrand={() => act(clock ? "go_home" : "go_standby")}
+        onSettings={settings ? undefined : () => act("open_app", null, { app_id: "settings" })}
       />
 
       <div className="stage__content">
@@ -106,30 +115,23 @@ export function BodyApp({ api, fixedTime, demoBattery, overlay }: Props) {
         </div>
       )}
 
-      {kbOpen ? (
+      <button
+        type="button"
+        className="kb-fab"
+        aria-expanded={kbOpen}
+        onClick={() => setKbOpen((open) => !open)}
+      >
+        <Icon name={kbOpen ? "collapse" : "keyboard"} /> {kbOpen ? "縮小" : "打字"}
+      </button>
+      {kbOpen && (
         <TextInputSheet
-          initial={kbInitial}
+          text={draft}
+          setText={setDraft}
           listening={api.media.mic === "on" && !!view.layer && (view.layer.awaitingFollowUp || view.layer.screen.id === "listening" || view.layer.screen.id === "follow_up")}
           canSend={online}
           onSend={(text) => send({ type: "user_text", text })}
-          onClose={() => {
-            setKbInitial("");
-            setKbOpen(false);
-          }}
+          onClose={() => setKbOpen(false)}
         />
-      ) : (
-        // 打字入口常駐在角落：不知道齒輪選單的人也找得到
-        <button
-          type="button"
-          className="kb-fab"
-          onPointerDown={(e) => e.stopPropagation()}
-          onClick={(e) => {
-            e.stopPropagation();
-            setKbOpen(true);
-          }}
-        >
-          ⌨ 打字
-        </button>
       )}
 
       {CONFIG.debug && (

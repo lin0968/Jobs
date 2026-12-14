@@ -118,7 +118,7 @@ async fn handle_socket(app: Arc<AppState>, session: Arc<Session>, socket: WebSoc
     tracing::info!(%device_id, ?role, ?caps, "裝置已連線");
 
     // 2. welcome，之後轉送此裝置的訊息
-    let conv = app.attach(&device_id, caps);
+    let conv = app.attach(&device_id, caps, session.prompt.clone());
     let mut rx = conv.subscribe();
     let _ = out_tx.send(to_text(&ServerMessage::Welcome {
         protocol: PROTOCOL_VERSION,

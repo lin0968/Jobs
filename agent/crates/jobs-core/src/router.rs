@@ -75,11 +75,11 @@ impl RuleRouter {
         Self {
             nav_rules: vec![
                 NavRule {
-                    keywords: strs(&["主畫面", "首頁", "主選單", "主頁"]),
+                    keywords: strs(&["主畫面", "首頁", "主選單", "主頁", "應用程式清單"]),
                     target: Base::Home,
                 },
                 NavRule {
-                    keywords: strs(&["待機畫面", "待機", "休眠"]),
+                    keywords: strs(&["待機畫面", "待機", "休眠", "時鐘畫面"]),
                     target: Base::Standby,
                 },
                 NavRule {
@@ -97,6 +97,10 @@ impl RuleRouter {
                 NavRule {
                     keywords: strs(&["智慧管家", "管家"]),
                     target: app(app_ids::HOME_BUTLER),
+                },
+                NavRule {
+                    keywords: strs(&["個人設定", "設定頁"]),
+                    target: app(app_ids::SETTINGS),
                 },
             ],
             nav_verbs: strs(&[
@@ -301,6 +305,15 @@ mod tests {
                 app_id: "home_butler".into()
             })
         );
+        assert_eq!(
+            nav("打開設定頁"),
+            Some(Base::App {
+                app_id: "settings".into()
+            })
+        );
+        assert_eq!(nav("回到應用程式清單"), Some(Base::Home));
+        assert_eq!(nav("回到時鐘畫面"), Some(Base::Standby));
+        assert_eq!(nav("設定明天早上七點的鬧鐘"), None);
         // 不是換頁指令的句子交給模型
         assert_eq!(nav("雲端硬碟裡有哪些照片是上週拍的"), None);
         assert_eq!(nav("打開客廳冷氣"), None);

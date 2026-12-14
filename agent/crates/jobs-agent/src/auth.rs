@@ -1,4 +1,6 @@
 //! 帳號儲存與登入工作階段。僅在阻塞執行緒上做 SQLite 與 Argon2id 運算。
+pub(crate) mod settings;
+
 use std::collections::{HashMap, VecDeque};
 use std::path::Path;
 use std::sync::{Arc, Mutex};
@@ -131,6 +133,7 @@ fn login_key(value: &str) -> Result<String, Failure> {
 pub(crate) struct Session {
     id: String,
     username: String,
+    pub(crate) prompt: tokio::sync::watch::Receiver<String>,
     expires: Instant,
     cancelled: CancellationToken,
     audio: Mutex<VecDeque<String>>,
@@ -182,6 +185,7 @@ impl Attempts {
 
 pub(crate) struct Accounts {
     db: Mutex<Connection>,
+    prompts: Mutex<HashMap<String, tokio::sync::watch::Sender<String>>>,
     sessions: Mutex<HashMap<String, Arc<Session>>>,
     attempts: Mutex<Attempts>,
     slots: Arc<Semaphore>,
@@ -199,14 +203,19 @@ impl Accounts {
             std::fs::set_permissions(&file, std::fs::Permissions::from_mode(0o600))?;
         }
         db.execute_batch(
-            "CREATE TABLE IF NOT EXISTS accounts (
+            "PRAGMA foreign_keys=ON;
+             CREATE TABLE IF NOT EXISTS accounts (
              id TEXT PRIMARY KEY NOT NULL, username TEXT NOT NULL,
              username_key TEXT UNIQUE NOT NULL, email TEXT UNIQUE NOT NULL, phone TEXT UNIQUE NOT NULL,
              gender TEXT NOT NULL, age INTEGER NOT NULL CHECK(age BETWEEN 1 AND 120),
-             password_hash TEXT NOT NULL, created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP);"
+             password_hash TEXT NOT NULL, created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP);
+             CREATE TABLE IF NOT EXISTS account_settings (
+             account_id TEXT PRIMARY KEY NOT NULL REFERENCES accounts(id) ON DELETE CASCADE,
+             system_prompt TEXT NOT NULL DEFAULT '', services TEXT NOT NULL DEFAULT '[]');"
         )?;
         Ok(Self {
             db: Mutex::new(db),
+            prompts: Mutex::default(),
             sessions: Mutex::default(),
             attempts: Mutex::default(),
             slots: Arc::new(Semaphore::new(6)),
@@ -284,8 +293,10 @@ impl Accounts {
                 let (id, username, _) = row.ok_or(INVALID_LOGIN)?;
                 self.attempts.lock().unwrap().0.remove(&bucket);
                 let token = format!("{}{}", Uuid::new_v4().simple(), Uuid::new_v4().simple());
+                let prompt = self.subscribe_prompt(&db, &id)?;
                 let session = Arc::new(Session {
                     id,
+                    prompt,
                     username: username.clone(),
                     expires: Instant::now() + SESSION_TTL,
                     cancelled: CancellationToken::new(),

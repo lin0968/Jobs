@@ -44,12 +44,17 @@ impl AppState {
     }
 
     /// 裝置連線：取得（或建立）該裝置的 Conversation。
-    pub fn attach(&self, device_id: &str, caps: Capabilities) -> Conversation {
+    pub fn attach(
+        &self,
+        device_id: &str,
+        caps: Capabilities,
+        prompt: tokio::sync::watch::Receiver<String>,
+    ) -> Conversation {
         let mut devices = self.devices.lock().unwrap();
         let entry = devices
             .entry(device_id.to_string())
             .or_insert_with(|| DeviceEntry {
-                conv: Conversation::new(self.runtime.clone(), device_id),
+                conv: Conversation::with_prompt(self.runtime.clone(), device_id, prompt),
                 connections: 0,
             });
         entry.connections += 1;

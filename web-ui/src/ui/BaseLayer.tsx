@@ -3,6 +3,7 @@
 import { useEffect, useRef } from "react";
 import type { AppId, BaseState, UiAction, WeatherBrief } from "../protocol";
 import { fmtDate, fmtTime } from "../hooks/useClock";
+import { SettingsPage } from "./SettingsPage";
 import { Icon, TileArt, WeatherArt } from "./icons";
 
 export const APPS: { id: AppId; label: string }[] = [
@@ -29,17 +30,22 @@ export function BaseLayer({ base, now, weather, offline, cameraStream, act }: Pr
           className="standby"
           role="button"
           tabIndex={0}
-          aria-label="喚醒"
-          onClick={() => act("wake")}
-          onKeyDown={(e) => (e.key === "Enter" || e.key === " ") && act("wake")}
+          aria-label="開啟應用程式"
+          onClick={() => act("go_home")}
+          onKeyDown={(e) => {
+            if (e.key === "Enter" || e.key === " ") {
+              e.preventDefault();
+              act("go_home");
+            }
+          }}
         >
           <div className="standby__blob" aria-hidden="true" />
           <time className="standby__clock">{fmtTime(now)}</time>
           <div className="standby__date">{fmtDate(now)}</div>
           {!offline && (
             <div className="standby__hint">
-              <Icon name="mic" />
-              點一下螢幕，跟我說話
+              <Icon name="apps" />
+              點一下開啟應用程式
             </div>
           )}
           {weather && (
@@ -74,6 +80,7 @@ export function BaseLayer({ base, now, weather, offline, cameraStream, act }: Pr
         </section>
       );
     case "app":
+      if (base.app_id === "settings") return <SettingsPage />;
       return <AppPage appId={base.app_id} cameraStream={cameraStream} onTalk={() => act("wake")} />;
   }
 }

@@ -1,6 +1,6 @@
 /* eslint-disable */
 // 此檔由 `npm run gen:protocol` 自動產生，請勿手動修改。
-// 來源：protocol/schema/（7 個檔案）
+// 來源：protocol/schema/（9 個檔案）
 
 export type AuthReply =
   | {
@@ -255,6 +255,31 @@ export interface HealthResponse {
   protocol: number;
 }
 
+export type ServiceProvider = "apple_music" | "google" | "netflix";
+
+/**
+ * 會員自己的設定。此回覆不進入裝置快照與對話紀錄。
+ */
+export interface MemberSettings {
+  age: number;
+  agent_version: string;
+  email: string;
+  gender: Gender;
+  phone: string;
+  protocol: number;
+  services: ServiceAccount[];
+  system_prompt: string;
+  username: string;
+}
+
+/**
+ * 備註只供本人辨識，並非平台授權。
+ */
+export interface ServiceAccount {
+  note: string;
+  provider: ServiceProvider;
+}
+
 /**
  * agent → 客戶端的 WebSocket 文字訊息。
  */
@@ -368,3 +393,18 @@ export interface WeatherStatus {
   icon: string;
   temp_c: number;
 }
+
+export type SettingsChange =
+  | {
+      system_prompt: string;
+      type: "set_prompt";
+    }
+  | {
+      note: string;
+      provider: ServiceProvider;
+      type: "save_service";
+    }
+  | {
+      provider: ServiceProvider;
+      type: "remove_service";
+    };

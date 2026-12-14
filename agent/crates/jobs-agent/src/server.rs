@@ -135,6 +135,12 @@ pub fn router(state: Arc<AppState>) -> Router {
     let api = Router::new()
         .route("/auth/session", get(auth::current))
         .route("/auth/logout", post(auth::logout))
+        .route(
+            "/settings",
+            get(auth::settings::read)
+                .put(auth::settings::update)
+                .layer(DefaultBodyLimit::max(16384)),
+        )
         .route("/ui", get(ui))
         .route(
             "/frames",

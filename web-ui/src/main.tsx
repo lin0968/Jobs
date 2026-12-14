@@ -7,6 +7,7 @@ import "./styles/orb.css";
 import "./styles/screens.css";
 import "./styles/face.css";
 import "./styles/demo.css";
+import "./styles/settings.css";
 
 createRoot(document.getElementById("root")!).render(
   <StrictMode>

@@ -27,7 +27,7 @@ impl UiNavigateTool {
         Self {
             spec: ToolSpec {
                 name: Self::NAME.into(),
-                description: "切換螢幕畫面：standby 時鐘畫面（待機；使用者說「回去」「回到時鐘／看時間的畫面」時用這個）、home 主畫面（四個功能方塊）、app 開啟應用程式（需 app_id：camera 雲監視器、drive 雲端硬碟、docs 文書處理、home_butler 智慧管家）".into(),
+                description: "切換螢幕畫面：standby 時鐘畫面（待機；使用者說「回去」「回到時鐘／看時間的畫面」時用這個）、home 主畫面（四個功能方塊）、app 開啟應用程式（需 app_id：camera 雲監視器、drive 雲端硬碟、docs 文書處理、home_butler 智慧管家、settings 個人設定）".into(),
                 parameters: json!({
                     "type": "object",
                     "properties": {
@@ -47,6 +47,7 @@ pub(crate) fn app_label(id: &str) -> &str {
         app_ids::DRIVE => "雲端硬碟",
         app_ids::DOCS => "文書處理",
         app_ids::HOME_BUTLER => "智慧管家",
+        app_ids::SETTINGS => "設定",
         other => other,
     }
 }

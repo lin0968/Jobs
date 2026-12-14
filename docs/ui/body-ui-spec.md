@@ -30,7 +30,7 @@
 │    standby        — UI-02 待機（大時鐘＋天氣 status.weather）│
 │    home           — UI-01 主畫面（四宮格）                  │
 │    app + app_id   — 功能頁（camera 雲監視器、drive、docs、  │
-│                     home_butler；內頁不在本規格範圍）        │
+│                     home_butler、settings 個人設定）         │
 │                                                         │
 │  對話層 snapshot.conversation（疊在底層之上）              │
 │    presentation = expanded（全螢幕，蓋住底層）             │
@@ -161,15 +161,16 @@ web-ui 的對應規則（`web-ui/src/view/model.ts`）：**有卡片時以卡片
 ```
 App（?role / ?demo）
 ├─ BodyApp                    腹部螢幕外殼
-│  ├─ StatusBar               品牌、時鐘、連線、電量、齒輪快捷選單
+│  ├─ StatusBar               品牌、時鐘、連線、電量、齒輪開啟獨立設定頁
 │  ├─ BaseLayer               standby / home / app（CameraPage 顯示鏡頭預覽或佔位客廳）
+│  │  └─ SettingsPage         個人資訊、系統提示詞、關聯帳號管理、程式資訊與免責聲明
 │  ├─ ConversationLayer       Expanded / Compact，依 Screen 組裝
 │  │  ├─ Orb                  variant: idle|listening|thinking|working|speaking|follow_up|success|question|warning|offline
 │  │  ├─ CaptionPill          字幕／回答膠囊
 │  │  ├─ cards                WeatherCardView / InfoCardView / QuickDoneCardView / DeviceCardView /
 │  │  │                       ConfirmCardView / ErrorCardView / ProgressCardView
 │  │  └─ ConfirmActions / ErrorActions   → ui_action
-│  └─ TextInputSheet          user_text
+│  └─ TextInputSheet          左下角常駐打字鍵可展開／縮小，保留草稿，送 user_text
 ├─ FaceApp                    頭部螢幕（佔位眼睛）
 └─ DemoPanel                  ?demo=1
 view/model.ts  toAppView(snapshot, link, offline) → { base, layer: { presentation, screen, key } | null, … }
@@ -179,10 +180,11 @@ view/model.ts  toAppView(snapshot, link, offline) → { base, layer: { presentat
 
 | 觸控 | action | 附帶 |
 |---|---|---|
-| 待機畫面、說話中／等待中的光球、浮動條光球 | `wake` | — |
+| 跟我說話、說話中／等待中的光球、浮動條光球 | `wake` | — |
 | 主畫面四宮格 | `open_app` | `app_id`：`camera`／`drive`／`docs`／`home_butler` |
-| 功能頁返回、齒輪選單「主畫面」 | `go_home` | — |
-| 齒輪選單「待機畫面」 | `go_standby` | — |
+| 待機時鐘或空白處、功能頁左上角返回 | `go_home` | — |
+| 右上角設定 | `open_app` | `app_id` 為 `settings` |
+| 清單點 Ssun 或閒置 60 秒 | `go_standby` | — |
 | 確認卡 確認／取消 | `confirm`／`reject` | `request_id` |
 | 失敗卡 重新嘗試／取消 | `retry`／`cancel` | `request_id`（卡片有才帶） |
 | 執行中 取消 | `cancel` | `request_id` |
@@ -251,7 +253,7 @@ view/model.ts  toAppView(snapshot, link, offline) → { base, layer: { presentat
 | UI-07／UI-08 完成卡停留後進入 `follow_up` | 〔建議〕3 s（或 TTS 播完 `playback_done`） | agent |
 | UI-13 浮動條自動收起 | 〔建議〕4 s；失敗不自動收起 | agent |
 | UI-09 確認逾時 | `confirm.timeout_s` | agent 判定；web-ui 只顯示倒數 |
-| 主畫面無操作回待機 | 〔建議〕60 s | agent |
+| 應用程式清單無操作回待機 | 60 s，對話、播放或斷線時暫停，離開清單即取消 | web-ui 送 `go_standby`，agent 回推快照 |
 | 斷線顯示離線的寬限 | 3 s | web-ui |
 | 心跳 `ping` | 15 s；35 s 無訊息即重連 | web-ui |
 | 重連退避 | 0.5 s 起 ×2，上限 15 s，±20% 抖動 | web-ui |

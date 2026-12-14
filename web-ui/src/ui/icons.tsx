@@ -38,6 +38,13 @@ const LINE: Record<string, ReactNode> = {
     </>
   ),
   fog: <path d="M4 9h16M6 13h12M4 17h16" />,
+  // ---- 設定與導覽 ----
+  collapse: <path d="m5 9 7 7 7-7" />,
+  plus: <path d="M12 5v14M5 12h14" />,
+  prompt: <path d="M7 4h10a4 4 0 0 1 4 4v7a4 4 0 0 1-4 4h-7l-6 3v-5a4 4 0 0 1-1-2V8a4 4 0 0 1 4-4ZM8 9h8m-8 5h5" />,
+  link: <path d="M10 13a5 5 0 0 0 7.5.4l3-3a5 5 0 0 0-7.1-7.1L11.7 5M14 11a5 5 0 0 0-7.5-.4l-3 3a5 5 0 0 0 7.1 7.1l1.7-1.7" />,
+  info: <><circle cx="12" cy="12" r="9" /><path d="M12 7.5v.1M11 11h1v5h1" /></>,
+  external: <path d="M13 4h7v7M20 4 10 14M9 5H6a2 2 0 0 0-2 2v11a2 2 0 0 0 2 2h11a2 2 0 0 0 2-2v-3" />,
   // ---- 資訊列 ----
   location: (
     <>

@@ -1,0 +1,71 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "SettingsChange",
+  "oneOf": [
+    {
+      "type": "object",
+      "properties": {
+        "system_prompt": {
+          "type": "string"
+        },
+        "type": {
+          "type": "string",
+          "const": "set_prompt"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "type",
+        "system_prompt"
+      ]
+    },
+    {
+      "type": "object",
+      "properties": {
+        "note": {
+          "type": "string"
+        },
+        "provider": {
+          "$ref": "#/definitions/ServiceProvider"
+        },
+        "type": {
+          "type": "string",
+          "const": "save_service"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "type",
+        "provider",
+        "note"
+      ]
+    },
+    {
+      "type": "object",
+      "properties": {
+        "provider": {
+          "$ref": "#/definitions/ServiceProvider"
+        },
+        "type": {
+          "type": "string",
+          "const": "remove_service"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "type",
+        "provider"
+      ]
+    }
+  ],
+  "definitions": {
+    "ServiceProvider": {
+      "type": "string",
+      "enum": [
+        "apple_music",
+        "google",
+        "netflix"
+      ]
+    }
+  }
+}

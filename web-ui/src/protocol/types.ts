@@ -39,8 +39,8 @@ export type UiAction =
   | "go_standby"
   | "open_app";
 
-/** 四大功能：camera 雲監視器、drive 雲端硬碟、docs 文書處理、home_butler 智慧管家 */
-export type AppId = "camera" | "drive" | "docs" | "home_butler";
+/** 四大功能與獨立設定頁。 */
+export type AppId = "camera" | "drive" | "docs" | "home_butler" | "settings";
 
 /** 圖示語意名稱（sunny、partly_cloudy、rain、alarm、ac…），由 web-ui 對應到圖示；未知名稱顯示通用圖示 */
 export type IconName = string;

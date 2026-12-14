@@ -55,6 +55,50 @@ pub enum AuthReply {
     Error { message: String },
 }
 
+/// 會員自己的設定。此回覆不進入裝置快照與對話紀錄。
+#[derive(Serialize, Deserialize, JsonSchema)]
+pub struct MemberSettings {
+    pub username: String,
+    pub email: String,
+    pub phone: String,
+    pub gender: Gender,
+    pub age: u8,
+    pub system_prompt: String,
+    pub services: Vec<ServiceAccount>,
+    pub agent_version: String,
+    pub protocol: u32,
+}
+
+/// 備註只供本人辨識，並非平台授權。
+#[derive(Serialize, Deserialize, JsonSchema)]
+pub struct ServiceAccount {
+    pub provider: ServiceProvider,
+    pub note: String,
+}
+
+#[derive(Serialize, Deserialize, JsonSchema, PartialEq, Eq)]
+#[serde(rename_all = "snake_case")]
+pub enum ServiceProvider {
+    AppleMusic,
+    Google,
+    Netflix,
+}
+
+#[derive(Serialize, Deserialize, JsonSchema)]
+#[serde(tag = "type", rename_all = "snake_case", deny_unknown_fields)]
+pub enum SettingsChange {
+    SetPrompt {
+        system_prompt: String,
+    },
+    SaveService {
+        provider: ServiceProvider,
+        note: String,
+    },
+    RemoveService {
+        provider: ServiceProvider,
+    },
+}
+
 /// 已知的 app_id（base 為 `app` 時使用）。
 pub mod app_ids {
     /// 雲監視器
@@ -65,8 +109,10 @@ pub mod app_ids {
     pub const DOCS: &str = "docs";
     /// 智慧管家
     pub const HOME_BUTLER: &str = "home_butler";
+    /// 個人設定
+    pub const SETTINGS: &str = "settings";
     /// 全部已知 app_id
-    pub const ALL: [&str; 4] = [CAMERA, DRIVE, DOCS, HOME_BUTLER];
+    pub const ALL: [&str; 5] = [CAMERA, DRIVE, DOCS, HOME_BUTLER, SETTINGS];
 }
 
 // ───────────────────────── Client → Agent ─────────────────────────
