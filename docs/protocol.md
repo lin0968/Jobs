@@ -119,12 +119,12 @@ model-server（Python，預設 127.0.0.1:8001）或任何 OpenAI 相容雲端服
 
 ### 5.1 會員與登入
 
-v2 的線上客戶端先登入，取得工作階段憑證，再開啟 WebSocket。前端使用同源路徑，遠端部署需由外層提供 HTTPS 和存取管制。勿在網址、紀錄或模型訊息寫入帳密與憑證。
+v2 的線上客戶端先登入，取得工作階段憑證，再開啟 WebSocket。前端使用同源路徑，遠端部署需提供 HTTPS。開發站的首頁和註冊入口不要求 HTTP Basic 驗證。受保護 API 在未登入時回 401 和 JSON 錯誤，不發送 `WWW-Authenticate`。勿在網址、紀錄或模型訊息寫入帳密與憑證。
 
 - `POST /api/auth` 接受 JSON 型別 `AuthRequest`。回覆為 `AuthReply`。各操作以 `type` 欄位區分。
 - `register` 必填 `username`、`email`、`phone`、`gender`、`age`、`password`、`confirm_password`。帳號以文字開頭，共 2 至 32 字。帳號與信箱忽略大小寫，國際手機號碼使用 E.164，三欄分別唯一。性別可選 `female`、`male`、`other`、`undisclosed`，年齡是 1 至 120 的整數。兩者只供使用者分析。密碼 8 至 128 字，伺服器以 Argon2id 加隨機鹽雜湊。成功回 `registered`。
 - `login` 傳入 `identifier`（帳號、信箱或含國碼的手機）及 `password`，成功回 `signed_in` 與 `username`、`token`。登入在目前分頁有效，最長 12 小時。伺服器重啟須重新登入。
-- `reset_password` 比對 `username` 與 `email`，接受 `password` 和 `confirm_password` 作為新密碼。成功回 `password_reset` 並撤銷該會員所有登入與 WebSocket。不寄驗證信，不檢查信箱或手機所有權。**能進站且知道帳號與信箱的人都可以重設，僅適用有外層管制的信任環境。**
+- `reset_password` 比對 `username` 與 `email`，接受 `password` 和 `confirm_password` 作為新密碼。成功回 `password_reset` 並撤銷該會員所有登入與 WebSocket。不寄驗證信，不檢查信箱或手機所有權。**知道帳號與信箱的人都可以重設，開發站請用獨立測試資料。**
 - 其他會員 HTTP 請求帶 `X-Jobs-Session`。WebSocket 握手提供 `jobs-v2` 與 `session.<token>` 兩個子協定，伺服器只選取 `jobs-v2`。服務端用會員 ID 區隔裝置對話與影格，音檔限收到該播放訊息的登入下載。會員共用這台機器的技能與家電設定。
 - 回覆 `error` 包含 `message`。欄位錯誤為 400，未登入或登入資料錯誤為 401，註冊衝突為 409，超過嘗試上限為 429。已連線的客戶端收到 `session_expired` 時回到登入頁。
 

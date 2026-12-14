@@ -413,10 +413,17 @@ async fn http_endpoints() {
 async fn accounts_unique_normalized_and_private() {
     let s = start().await;
     let url = format!("http://{}/api", s.addr);
-    assert_eq!(
-        reqwest::get(format!("{url}/ui")).await.unwrap().status(),
-        401
-    );
+    // 未登入可載入入口。會員驗證失敗不能觸發瀏覽器自己的帳密視窗。
+    let home = reqwest::get(format!("http://{}/", s.addr)).await.unwrap();
+    assert_eq!(home.status(), 200);
+    assert!(!home.headers().contains_key("www-authenticate"));
+    for path in ["ui", "auth/session"] {
+        let denied = reqwest::get(format!("{url}/{path}")).await.unwrap();
+        assert_eq!(denied.status(), 401);
+        assert!(!denied.headers().contains_key("www-authenticate"));
+        let body: Value = denied.json().await.unwrap();
+        assert_eq!(body["type"], "error");
+    }
     assert!(
         tokio_tungstenite::connect_async(format!("ws://{}/ws", s.addr))
             .await

@@ -16,7 +16,7 @@
 | 2026-12-09 | model-server 用 Python FastAPI 實作 OpenAI 相容閘道（LLM／STT／TTS），後端可切換 vLLM、llama.cpp、Ollama 或雲端服務（DeepSeek、OpenAI、RunPod） | 本地推論生態以 Python 為主；agent 只依賴 OpenAI 相容 API，因此可以直接改用雲端 |
 | 2026-12-09 | 技能使用 Agent Skills（`SKILL.md`）格式，工具用 OpenAI function-calling JSON Schema 描述，以子程序加上 JSONL 協定執行 | 格式通用、與語言無關；`platforms` 欄位可標出只能在特定系統執行的技能 |
 | 2026-12-09 | 舊的小賈維斯（LocalChat）與舊假維斯骨架只作為參考，不直接沿用 | 依使用者指示重新設計 |
-| 2026-12-14 | 會員以帳號、信箱或手機登入，對話與影格依會員及裝置區隔。依需求採用帳號與信箱配對重設，保留外層驗證，避免引入外部寄信服務 |
+| 2026-12-14 | 會員以帳號、信箱或手機登入，對話與影格依會員及裝置區隔。開發環境直接顯示會員登入頁，開放註冊，停用瀏覽器 Basic 驗證。重設只比對帳號與註冊信箱，知道這兩項資料即可改密碼 |
 
 ## 待決定
 

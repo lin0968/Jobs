@@ -1,4 +1,4 @@
-// 入口代理保留自己的 HTTP 認證，會員憑證只送往同源，不放在網址或 localStorage。
+// 會員憑證只送往同源，不依賴瀏覽器 Basic 驗證，不放在網址或 localStorage。
 import type { AuthReply, AuthRequest } from "../protocol";
 import { clearSnapshots } from "../connection/snapshotCache";
 
