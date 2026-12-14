@@ -1,6 +1,6 @@
 # 本機 llama.cpp（llama-server）+ faster-whisper + piper。
 # 適用：NVIDIA 6～16GB VRAM、Apple Silicon、或 RAM ≥ 16GB 的 CPU 主機。
-# 前身專案實測：Qwen3.5-4B Q4_K_M GGUF（unsloth/Qwen3.5-4B-MTP-GGUF）表現良好；弱一點的機器用 2B。
+# 預設使用 unsloth/Qwen3.5-2B-GGUF 的 Qwen3.5-2B-Q4_K_M.gguf。
 #
 # 準備：
 #   1. 下載 llama.cpp 發行版（CUDA / Vulkan / Metal / CPU 對應版本），讓 llama-server 在 PATH 中，
@@ -13,10 +13,10 @@ llm:
   routes:
     local:
       backend: openai_compat
-      models: [qwen3.5-4b, local]
+      models: [qwen3.5-2b, local]
       options:
         base_url: http://127.0.0.1:8080/v1
-        model: qwen3.5-4b
+        model: qwen3.5-2b
         timeout: 300
         # 關閉 Qwen 思考模式（對話機器人要求快速回應）
         extra_body:
@@ -25,9 +25,9 @@ llm:
         command:
           - llama-server
           - -m
-          - models/Qwen3.5-4B-Q4_K_M.gguf
+          - models/Qwen3.5-2B-Q4_K_M.gguf
           - --alias
-          - qwen3.5-4b
+          - qwen3.5-2b
           - --host
           - 127.0.0.1
           - --port

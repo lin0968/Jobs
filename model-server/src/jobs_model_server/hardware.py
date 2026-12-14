@@ -144,7 +144,7 @@ def recommend(hw: dict[str, Any]) -> dict[str, Any]:
         return {
             "profile": "local-vllm-cuda",
             "llm": "vllm（openai_compat）",
-            "llm_model": "Qwen3.5-4B 以上（FP16/AWQ），VRAM 24GB+ 可考慮 8B～14B",
+            "llm_model": "Qwen3.5-2B（預設模型）",
             "stt": "faster_whisper（cuda, float16, small～large-v3）",
             "tts": "piper 或 openai_compat",
             "reason": f"NVIDIA GPU VRAM {max_vram} GB ≥ 16 GB，適合 vLLM 高吞吐推論",
@@ -153,17 +153,16 @@ def recommend(hw: dict[str, Any]) -> dict[str, Any]:
         return {
             "profile": "local-llamacpp",
             "llm": "llama.cpp llama-server（CUDA，-ngl all）",
-            "llm_model": "Qwen3.5-4B Q4_K_M GGUF",
+            "llm_model": "Qwen3.5-2B Q4_K_M GGUF",
             "stt": "faster_whisper（cuda, int8_float16, small）",
             "tts": "piper",
             "reason": f"NVIDIA GPU VRAM {max_vram} GB，llama.cpp 量化模型較省顯示記憶體",
         }
     if hw.get("apple_silicon") and ram >= 8:
-        big = ram >= 16
         return {
             "profile": "local-llamacpp",
             "llm": "llama.cpp llama-server（Metal）或 Ollama",
-            "llm_model": "Qwen3.5-4B Q4_K_M GGUF" if big else "Qwen3.5-2B Q4_K_M GGUF",
+            "llm_model": "Qwen3.5-2B Q4_K_M GGUF",
             "stt": "faster_whisper（cpu, int8, small）",
             "tts": "piper",
             "reason": f"Apple Silicon 統一記憶體 {ram} GB",
@@ -172,7 +171,7 @@ def recommend(hw: dict[str, Any]) -> dict[str, Any]:
         return {
             "profile": "local-llamacpp",
             "llm": "llama.cpp llama-server（CPU / Vulkan）或 Ollama",
-            "llm_model": "Qwen3.5-2B～4B Q4_K_M GGUF",
+            "llm_model": "Qwen3.5-2B Q4_K_M GGUF",
             "stt": "faster_whisper（cpu, int8, base～small）",
             "tts": "piper",
             "reason": f"無獨立大顯卡，但 RAM {ram} GB、{cpus} 執行緒足以跑小型量化模型",

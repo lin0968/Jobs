@@ -14,11 +14,11 @@ llm:
   routes:
     runpod:
       backend: openai_compat
-      models: [qwen3.5-4b, cloud]
+      models: [qwen3.5-2b, cloud]
       options:
         base_url: ${RUNPOD_BASE_URL}
         api_key: ${RUNPOD_API_KEY}
-        model: ${RUNPOD_LLM_MODEL:-qwen3.5-4b}
+        model: ${RUNPOD_LLM_MODEL:-qwen3.5-2b}
         timeout: 300
 stt:
   default: runpod

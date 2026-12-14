@@ -51,14 +51,14 @@ llm:
   routes:
     local:
       backend: openai_compat
-      models: [qwen3.5-4b, local]
+      models: [qwen3.5-2b, local]
       options:
         base_url: http://127.0.0.1:8080/v1
-        model: qwen3.5-4b
+        model: qwen3.5-2b
         extra_body:
           chat_template_kwargs: {enable_thinking: false}
       # launch:
-      #   command: [llama-server, -m, models/Qwen3.5-4B-Q4_K_M.gguf, --alias, qwen3.5-4b,
+      #   command: [llama-server, -m, models/Qwen3.5-2B-Q4_K_M.gguf, --alias, qwen3.5-2b,
       #             --host, 127.0.0.1, --port, "8080", -c, "16384", -ngl, all, --jinja]
       #   ready_url: http://127.0.0.1:8080/health
     cloud:

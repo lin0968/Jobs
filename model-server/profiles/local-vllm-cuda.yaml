@@ -6,10 +6,10 @@ llm:
   routes:
     vllm:
       backend: openai_compat
-      models: [qwen3.5-4b, local]
+      models: [qwen3.5-2b, local]
       options:
         base_url: http://127.0.0.1:8100/v1
-        model: qwen3.5-4b      # 與 --served-model-name 一致
+        model: qwen3.5-2b      # 與 --served-model-name 一致
         timeout: 300
         extra_body:
           chat_template_kwargs: {enable_thinking: false}
@@ -17,9 +17,9 @@ llm:
         command:
           - vllm
           - serve
-          - Qwen/Qwen3.5-4B    # HuggingFace repo（請確認名稱）；VRAM 24GB+ 可換更大的模型
+          - Qwen/Qwen3.5-2B    # HuggingFace repo（請確認名稱）；VRAM 24GB+ 可換更大的模型
           - --served-model-name
-          - qwen3.5-4b
+          - qwen3.5-2b
           - --host
           - 127.0.0.1
           - --port

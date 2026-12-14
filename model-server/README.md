@@ -62,12 +62,12 @@ python -m jobs_model_server check-config --config profiles/cloud-deepseek.yaml  
 |---|---|---|---|---|
 | `dev-mock.yaml` | 任何（開發/測試；**無設定檔時的預設**） | echo | mock | mock |
 | `local-vllm-cuda.yaml` | NVIDIA VRAM ≥ 16GB（Linux / WSL2） | vLLM（自動啟動） | faster-whisper CUDA | piper |
-| `local-llamacpp.yaml` | NVIDIA 6～16GB、Apple Silicon、RAM ≥ 16GB 的 CPU 主機 | llama-server（自動啟動，Qwen3.5-4B Q4_K_M） | faster-whisper | piper |
-| `ollama.yaml` | 同上，想要最簡單安裝 | Ollama `/v1` | faster-whisper | piper |
+| `local-llamacpp.yaml` | NVIDIA 6～16GB、Apple Silicon、RAM ≥ 16GB 的 CPU 主機 | llama-server（自動啟動，Qwen3.5-2B Q4_K_M） | faster-whisper | piper |
+| `ollama.yaml` | 同上，想要最簡單安裝 | Ollama `/v1`（`qwen3.5:2b`） | faster-whisper | piper |
 | `cloud-deepseek.yaml` | 弱裝置（小電腦、RAM < 16GB） | DeepSeek 雲端 | faster-whisper base（CPU int8），可切 OpenAI | piper，可切 OpenAI |
 | `runpod.yaml` | 本機弱、租 RunPod GPU | 轉發到 RunPod | 轉發到 RunPod | 轉發到 RunPod |
 
-> 前身專案實測表現良好的組合：llama.cpp + Qwen3.5 GGUF（4B Q4_K_M；弱機 2B / 0.8B）、whisper（small，
+> 前身專案實測表現良好的組合：llama.cpp + Qwen3.5 GGUF、whisper（small，
 > 給繁體中文提示句可避免簡體字輸出，本服務的 faster_whisper 後端預設即會帶）、MeloTTS、sherpa-onnx（喚醒詞/聲紋），
 > 部署在 RunPod RTX 4090。MeloTTS 與 sherpa-onnx 後端尚未移植（見 CLAUDE.md 待辦）。
 
@@ -85,8 +85,8 @@ llm:                            # stt / tts 格式相同
   routes:
     local:
       backend: openai_compat    # 後端種類
-      models: [qwen3.5-4b]      # 請求的 model 命中即走這條
-      options: {base_url: http://127.0.0.1:8080/v1, model: qwen3.5-4b}
+      models: [qwen3.5-2b]      # 請求的 model 命中即走這條
+      options: {base_url: http://127.0.0.1:8080/v1, model: qwen3.5-2b}
       launch:                   # 可選：由 model-server 啟動引擎，關閉時結束
         command: [llama-server, -m, models/x.gguf, --port, "8080", --jinja]
         ready_url: http://127.0.0.1:8080/health

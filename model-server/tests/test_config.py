@@ -13,6 +13,15 @@ ROOT = Path(__file__).resolve().parents[1]
 PROFILES = sorted((ROOT / "profiles").glob("*.yaml"))
 
 
+@pytest.mark.parametrize("profile", ["ollama", "local-llamacpp", "local-vllm-cuda", "runpod"])
+def test_qwen_defaults(profile: str, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.delenv("RUNPOD_LLM_MODEL", raising=False)
+    llm = load_settings(ROOT / "profiles" / f"{profile}.yaml").llm
+    route = llm.routes[llm.default]
+    assert "qwen3.5-2b" in route.models
+    assert route.options["model"] == ("qwen3.5:2b" if profile == "ollama" else "qwen3.5-2b")
+
+
 def test_interpolate_env() -> None:
     env = {"KEY": "sk-123", "EMPTY": ""}
     data = {
