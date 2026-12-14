@@ -46,6 +46,8 @@ export function useWake(api: AgentApi) {
   const [retry, setRetry] = useState(0);
   const [visible, setVisible] = useState(!document.hidden);
   const [ready, setReady] = useState<Worker | null>(null);
+  const engine = useRef<Worker | null>(null);
+  const [warm, setWarm] = useState(false);
   const send = useRef(api.send);
   send.current = api.send;
   const online = api.link === "online" && !!username;
@@ -54,7 +56,8 @@ export function useWake(api: AgentApi) {
   const keyword = prefs?.keyword;
   const revision = prefs?.revision;
   const hasPrints = !!prefs?.prints.length;
-  const running = (enabled || !!record) && !!keyword && online && visible;
+  const foreground = online && visible;
+  const running = (enabled || !!record) && !!keyword && (foreground || warm);
   const needSpeaker = hasPrints || !!record;
 
   const accept = useCallback((value: WakeSettings) => {
@@ -113,11 +116,20 @@ export function useWake(api: AgentApi) {
   };
   const restart = () => { setError(""); setNotice(""); setRetry((n) => n + 1); };
 
-  // 待機和對話共用已載入的引擎。關閉功能、登出或切到背景時釋放模型與音訊。
+  // 短暫切換分頁或斷線時立即停止收音、重設音訊，避免回來又重新下載模型。
+  // 長時間離開則釋放 Worker。關閉功能與登出不套用寬限時間。
+  useEffect(() => {
+    if (!enabled || foreground) { setWarm(enabled && foreground); return; }
+    const timer = window.setTimeout(() => setWarm(false), 90000);
+    return () => clearTimeout(timer);
+  }, [enabled, foreground]);
+
+  // 待機和對話共用已載入的引擎。
   useEffect(() => {
     if (!running) { setStage(enabled ? "paused" : "off"); return; }
     let live = true;
     const worker = new Worker(new URL("./wake.worker.ts", import.meta.url), { type: "module" });
+    engine.current = worker;
     setStage("loading");
     const fail = (reason: string) => {
       if (!live) return;
@@ -136,7 +148,7 @@ export function useWake(api: AgentApi) {
       const tokens = enabled && keyword ? await pronunciation(keyword) : [];
       if (live) worker.postMessage({ type: "init", tokens, speaker: needSpeaker } satisfies WakeInput);
     })().catch((e) => fail(message(e)));
-    return () => { live = false; setReady(null); worker.terminate(); };
+    return () => { live = false; engine.current = null; setReady(null); worker.terminate(); };
   }, [running, enabled, keyword, needSpeaker, retry]);
 
   useEffect(() => {
@@ -147,13 +159,13 @@ export function useWake(api: AgentApi) {
   }, [available, record, revision]);
 
   useEffect(() => {
-    if (!ready || !running || !keyword || revision === undefined) return;
+    if (!ready || ready !== engine.current || !running || !keyword || revision === undefined) return;
     if (!available) { setStage("paused"); return; }
     let live = true;
     let checking = false;
     let pending = 0;
     let lastSample = Date.now();
-    const signal = new AbortController();
+    let verification: AbortController | undefined;
     const session = new Framer(1600);
     const clip = record ? new Float32Array(RECORD_SECONDS * SAMPLE_RATE) : null;
     let pos = 0;
@@ -195,10 +207,13 @@ export function useWake(api: AgentApi) {
     const verify = async (embedding?: number[]) => {
       checking = true;
       setStage("checking");
+      const attempt = new AbortController();
+      verification = attempt;
+      const timer = window.setTimeout(() => attempt.abort(), 5000);
       try {
-        const result = await request({ revision, action: { type: "verify", keyword, embedding } }, signal.signal);
+        const result = await request({ revision, action: { type: "verify", keyword, embedding } }, attempt.signal);
         if (!live) return;
-        if (result.matched === true && send.current({ type: "ui_action", action: "wake" })) {
+        if (result.matched === true && !attempt.signal.aborted && !document.hidden && send.current({ type: "ui_action", action: "wake" })) {
           mic.stop();
           setNotice("");
           setError("");
@@ -208,7 +223,9 @@ export function useWake(api: AgentApi) {
       } catch (e) {
         if (!live) return;
         if (e instanceof Stale) void refresh();
-        setError(message(e));
+        setError(attempt.signal.aborted ? "喚醒逾時，請再說一次" : message(e));
+      } finally {
+        clearTimeout(timer);
       }
       if (live) {
         checking = false;
@@ -244,7 +261,7 @@ export function useWake(api: AgentApi) {
     }).catch((e) => fail(describeMediaError(e, "麥克風")));
     return () => {
       live = false;
-      signal.abort();
+      verification?.abort();
       mic.stop();
       clearInterval(watchdog);
       window.removeEventListener("pointerdown", resume);
